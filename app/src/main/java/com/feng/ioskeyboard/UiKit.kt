@@ -176,7 +176,10 @@ class Screen(private val act: Activity, val pal: Palette) {
         scroll.setBackgroundColor(pal.bg)
         scroll.isFillViewport = true
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        scroll.fitsSystemWindows = true
+        if (android.os.Build.VERSION.SDK_INT >= 30) scroll.setOnApplyWindowInsetsListener { v, i ->
+            val s = i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
+            v.setPadding(s.left, s.top, s.right, s.bottom); i
+        } else scroll.fitsSystemWindows = true
         scroll.addView(list, ViewGroup.LayoutParams(-1, -2))
         list.setPadding(0, 0, 0, ctx.dp(40f).toInt())
         act.window.statusBarColor = pal.bg
@@ -250,6 +253,42 @@ class Screen(private val act: Activity, val pal: Palette) {
         r.addView(Chevron(ctx, pal.sub), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(8f).toInt() })
         pressable(r, action)
         return r
+    }
+
+    /** Baris kategori: ikon kotak berwarna, judul, keterangan, panah. */
+    fun categoryRow(glyph: String, tint: Int, t: String, sub: String, action: () -> Unit): View {
+        val r = rowBase()
+        val ic = TextView(ctx).apply {
+            text = glyph; setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD; includeFontPadding = false
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(lighten(tint), tint)).apply { cornerRadius = ctx.dp(8f) }
+        }
+        r.addView(ic, LinearLayout.LayoutParams(ctx.dp(32f).toInt(), ctx.dp(32f).toInt()).apply { rightMargin = ctx.dp(14f).toInt() })
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(label(t))
+        col.addView(TextView(ctx).apply { text = sub; setTextColor(pal.sub); textSize = 13f })
+        r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(Chevron(ctx, pal.sub), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(8f).toInt() })
+        pressable(r, action)
+        return r
+    }
+
+    private fun lighten(c: Int) = Color.rgb(
+        (Color.red(c) + 45).coerceAtMost(255), (Color.green(c) + 45).coerceAtMost(255), (Color.blue(c) + 45).coerceAtMost(255))
+
+    fun backButton(t: String) {
+        list.addView(TextView(ctx).apply {
+            text = "‹  $t"; setTextColor(pal.accent); textSize = 17f
+            setPadding(0, ctx.dp(8f).toInt(), ctx.dp(24f).toInt(), ctx.dp(8f).toInt())
+            setOnClickListener { act.finish() }
+        }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(20f).toInt(); topMargin = ctx.dp(8f).toInt() })
+    }
+
+    /** Kolom untuk mencoba keyboard. */
+    fun tryField(hint: String, type: Int, lines: Int = 1): android.widget.EditText = android.widget.EditText(ctx).apply {
+        this.hint = hint; setHintTextColor(pal.sub); setTextColor(pal.text); textSize = 17f
+        background = null; inputType = type; minLines = lines; gravity = Gravity.TOP or Gravity.START
+        setPadding(ctx.dp(16f).toInt(), ctx.dp(14f).toInt(), ctx.dp(16f).toInt(), ctx.dp(14f).toInt())
     }
 
     /** Baris pilihan dengan centang biru (seperti daftar bahasa iOS). */

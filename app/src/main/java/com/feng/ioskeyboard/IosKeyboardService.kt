@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.PixelFormat
+import android.view.WindowManager
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
@@ -46,8 +49,16 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     private val learnFile get() = File(filesDir, "learn.txt")
 
+    private var blurListener: java.util.function.Consumer<Boolean>? = null
+
     override fun onCreate() {
+        setTheme(R.style.ImeTheme)
         super.onCreate()
+        if (Build.VERSION.SDK_INT >= 31) try {
+            val l = java.util.function.Consumer<Boolean> { applyMaterial() }
+            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addCrossWindowBlurEnabledListener(l)
+            blurListener = l
+        } catch (_: Exception) {}
         loadPredictor()
         cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         try { cm?.addPrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
@@ -156,6 +167,9 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onDestroy() {
         try { cm?.removePrimaryClipChangedListener(clipListener) } catch (_: Exception) {}
+        if (Build.VERSION.SDK_INT >= 31) try {
+            blurListener?.let { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeCrossWindowBlurEnabledListener(it) }
+        } catch (_: Exception) {}
         pred.save(learnFile)
         try { sr?.destroy() } catch (_: Exception) {}
         if (::kv.isInitialized) kv.release()
@@ -171,23 +185,45 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         }
         kv = KeyboardView(this, this)
         window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window?.window?.setFormat(PixelFormat.TRANSLUCENT)
         applyPrefs()
         return kv
     }
 
     override fun onEvaluateFullscreenMode() = false
 
+    override fun onWindowShown() { super.onWindowShown(); applyMaterial() }
+
+    /** Blur asli di belakang keyboard (Android 12+, bila HP mengizinkan); selain itu hanya material tembus pandang. */
+    private fun applyMaterial() {
+        if (!::kv.isInitialized) return
+        val w = window?.window ?: return
+        var blur = false
+        if (Build.VERSION.SDK_INT >= 31) try {
+            blur = kv.glassOn() && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
+            val r = kv.cornerPx()
+            w.setBackgroundDrawable(GradientDrawable().apply {
+                setColor(if (blur) 0x01000000 else Color.TRANSPARENT)
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            })
+            w.setBackgroundBlurRadius(if (blur) (28 * resources.displayMetrics.density).toInt() else 0)
+        } catch (_: Exception) { blur = false }
+        kv.blurActive = blur
+    }
+
     @Suppress("DEPRECATION")
     private fun applyPrefs() {
         val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
         autoCorrect = pf.getBoolean("autocorrect", true)
         if (::kv.isInitialized) kv.loadPrefs()
+        applyMaterial()
         try {
             val w = window?.window ?: return
             val follow = pf.getBoolean("nav_follow", true)
             val isLight = ::kv.isInitialized && kv.isLight()
             val col = if (follow && ::kv.isInitialized) kv.bgColor() else (if (isLight) Color.WHITE else Color.BLACK)
             w.navigationBarColor = col
+            if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
             if (Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = col
             if (Build.VERSION.SDK_INT >= 26) {
                 val f = w.decorView.systemUiVisibility
@@ -215,7 +251,14 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             (ei.imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) == 0
         kv.showReturnArrow = hasAction || !multi
         kv.returnLabel = "return"
-        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) kv.setNumberPage() else kv.resetPage()
+        if (cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE) {
+            kv.setNumberPage(when {
+                cls == InputType.TYPE_CLASS_PHONE -> "+"
+                ei.inputType and InputType.TYPE_NUMBER_FLAG_DECIMAL != 0 -> "."
+                ei.inputType and InputType.TYPE_NUMBER_FLAG_SIGNED != 0 -> "-"
+                else -> ""
+            })
+        } else kv.resetPage()
         applyPrefs()
         captureClip()
         started = false
@@ -260,6 +303,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         if (word.isNotEmpty()) word.deleteCharAt(word.length - 1)
         if (word.isEmpty()) resync()
+        if (capMode() != 0) kv.postDelayed({ updateShiftFromContext() }, 40)
         lastSpaceAt = 0
         refresh()
     }
@@ -467,11 +511,27 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         prevWord = if (j > k) t.substring(k, j).lowercase() else null
     }
 
+    /** 0 otomatis (ikut aplikasi), 1 kapital duluan, 2 kecil duluan. */
+    private fun capMode() = getSharedPreferences("kb", Context.MODE_PRIVATE).getInt("cap_mode", 0)
+
     private fun updateShiftFromContext() {
         val ic = currentInputConnection ?: return
         val ei = currentInputEditorInfo ?: return
         if (kv.shift == 2) return
-        val caps = ic.getCursorCapsMode(ei.inputType)
-        kv.shift = if (caps != 0) 1 else 0
+        kv.shift = when (capMode()) {
+            2 -> 0 // huruf kecil duluan
+            1 -> { // huruf kapital duluan: awal kolom dan awal kalimat
+                val v = ei.inputType and InputType.TYPE_MASK_VARIATION
+                val plain = ei.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
+                    v != InputType.TYPE_TEXT_VARIATION_PASSWORD && v != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD &&
+                    v != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD && v != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS &&
+                    v != InputType.TYPE_TEXT_VARIATION_URI
+                val b = ic.getTextBeforeCursor(4, 0)?.toString() ?: ""
+                val start = b.isEmpty() || b.endsWith("\n") ||
+                    (b.last().isWhitespace() && b.trimEnd().lastOrNull().let { it == '.' || it == '!' || it == '?' })
+                if (plain && start) 1 else 0
+            }
+            else -> if (ic.getCursorCapsMode(ei.inputType) != 0) 1 else 0
+        }
     }
 }

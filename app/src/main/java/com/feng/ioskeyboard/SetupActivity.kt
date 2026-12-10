@@ -4,9 +4,12 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.text.InputType
 
+/** Aplikasi pengaturan: halaman utama berisi kategori, tiap kategori punya halaman sendiri. */
 class SetupActivity : Activity() {
     private var builtEn = false
     private var blocked = false
@@ -16,48 +19,123 @@ class SetupActivity : Activity() {
         Lang.load(this)
         if (Guard.blockIfTampered(this)) { blocked = true; return }
         builtEn = Lang.en
-        CrashReporter.showIfAny(this)
         val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
+        val page = intent.getStringExtra("page") ?: "main"
+        if (page == "main") {
+            if (!pf.getBoolean("onboarded", false)) {
+                blocked = true
+                startActivity(Intent(this, OnboardingActivity::class.java)); finish(); return
+            }
+            CrashReporter.showIfAny(this)
+        }
+        build(page, pf)
+    }
+
+    private fun open(p: String) = startActivity(Intent(this, SetupActivity::class.java).putExtra("page", p))
+
+    private fun build(page: String, pf: SharedPreferences) {
         val pal = palette()
         val ui = Screen(this, pal)
+        if (page != "main") ui.backButton(Lang.tr("Pengaturan"))
+        when (page) {
+            "try" -> tryPage(ui)
+            "look" -> lookPage(ui, pf)
+            "layout" -> layoutPage(ui, pf)
+            "typing" -> typingPage(ui, pf)
+            "lang" -> languagePage(ui, pf)
+            "emoji" -> emojiPage(ui, pf, pal)
+            "clip" -> clipPage(ui, pf, pal)
+            "profile" -> profilePage(ui, pf)
+            else -> mainPage(ui, pf)
+        }
+        ui.show()
+    }
 
+    private fun mainPage(ui: Screen, pf: SharedPreferences) {
         val name = pf.getString("user_name", "") ?: ""
         val showHeader = pf.getInt("name_show", 0).let { it == 2 || it == 3 }
         ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"))
-
-        ui.section(Lang.tr("Profil"))
+        ui.section(Lang.tr("Coba"))
+        ui.card(ui.categoryRow("⌨", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") })
+        ui.section(Lang.tr("Keyboard"))
         ui.card(
-            ui.inputRow(Lang.tr("Nama kamu"), name) { pf.edit().putString("user_name", it.trim()).apply() },
-            ui.segmentRow(Lang.tr("Tampilkan nama di"), arrayOf(Lang.tr("Tidak"), Lang.tr("Spasi"), "Header", Lang.tr("Keduanya")), pf.getInt("name_show", 0)) { pf.edit().putInt("name_show", it).apply() }
+            ui.categoryRow("◐", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar kaca")) { open("look") },
+            ui.categoryRow("▦", 0xFF8E8E93.toInt(), Lang.tr("Tata letak"), Lang.tr("Ukuran dan posisi")) { open("layout") },
+            ui.categoryRow("Aa", 0xFF34C759.toInt(), Lang.tr("Pengetikan"), Lang.tr("Huruf awal, koreksi, suara, getar")) { open("typing") },
+            ui.categoryRow("A", 0xFF32ADE6.toInt(), Lang.tr("Bahasa"), Lang.tr("Bahasa ketikan dan aplikasi")) { open("lang") }
         )
+        ui.section(Lang.tr("Konten"))
         ui.card(
-            ui.sliderRow(Lang.tr("Kemiringan huruf nama"), pf, "name_skew", -30, 30, 0, "°"),
-            ui.sliderRow(Lang.tr("Putar nama di spasi"), pf, "name_rot", -30, 30, 0, "°")
+            ui.categoryRow("☺", 0xFFFF9500.toInt(), Lang.tr("Emoji & Stiker"), Lang.tr("Pencarian, stiker, emoji buatan")) { open("emoji") },
+            ui.categoryRow("❐", 0xFFAF52DE.toInt(), "Clipboard", Lang.tr("Riwayat salinan")) { open("clip") }
         )
-        ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
+        ui.section(Lang.tr("Lainnya"))
+        ui.card(
+            ui.categoryRow("☻", 0xFF5AC8FA.toInt(), Lang.tr("Profil"), Lang.tr("Nama di spasi dan header")) { open("profile") },
+            ui.categoryRow("↻", 0xFF636366.toInt(), Lang.tr("Jalankan setup lagi"), Lang.tr("Panduan awal")) { startActivity(Intent(this, OnboardingActivity::class.java)) },
+            ui.categoryRow("♥", 0xFFFF2D55.toInt(), Lang.tr("Dukungan"), SupportConfig.LABEL) { openSupport() }
+        )
+    }
 
-        ui.section(Lang.tr("Tampilan"))
+    private fun tryPage(ui: Screen) {
+        ui.title(Lang.tr("Coba keyboard"), Lang.tr("Ketuk kolom untuk memunculkan keyboard."))
+        ui.section(Lang.tr("Huruf"))
+        ui.rawCard(ui.tryField(Lang.tr("Ketik di sini…"), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 3))
+        ui.section(Lang.tr("Number keyboard"))
+        ui.rawCard(ui.tryField(Lang.tr("Angka"), InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL))
+        ui.section(Lang.tr("Telepon"))
+        ui.rawCard(ui.tryField(Lang.tr("Nomor telepon"), InputType.TYPE_CLASS_PHONE))
+        ui.footer(Lang.tr("Putar HP untuk mencoba tampilan landscape."))
+    }
+
+    private fun lookPage(ui: Screen, pf: SharedPreferences) {
+        ui.title(Lang.tr("Tampilan"))
+        ui.section(Lang.tr("Tema"))
         ui.card(
             ui.segmentRow(Lang.tr("Tema"), arrayOf(Lang.tr("Gelap"), Lang.tr("Terang"), Lang.tr("Sistem")), pf.getInt("theme", 0)) { pf.edit().putInt("theme", it).apply() },
-            ui.segmentRow(Lang.tr("Gaya font"), arrayOf(Lang.tr("Reguler"), "Bold"), pf.getInt("font_style", 0)) { pf.edit().putInt("font_style", it).apply(); window.decorView.post { recreate() } },
-            ui.segmentRow(Lang.tr("Ikon kiri bawah"), arrayOf("Globe", "Emoji"), pf.getInt("left_icon", 0)) { pf.edit().putInt("left_icon", it).apply() },
+            ui.segmentRow(Lang.tr("Gaya font"), arrayOf(Lang.tr("Reguler"), "Bold"), pf.getInt("font_style", 0)) { pf.edit().putInt("font_style", it).apply(); window.decorView.post { recreate() } }
+        )
+        ui.section(Lang.tr("Latar"))
+        ui.card(
+            ui.segmentRow(Lang.tr("Latar kaca"), arrayOf(Lang.tr("Mati"), "Landscape", Lang.tr("Semua")), pf.getInt("glass", 1)) { pf.edit().putInt("glass", it).apply() },
+            ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
+        )
+        ui.footer(Lang.tr("Blur asli butuh Android 12 ke atas dan blur jendela aktif di HP. Selain itu latar tampil tembus pandang tanpa blur."))
+    }
+
+    private fun layoutPage(ui: Screen, pf: SharedPreferences) {
+        ui.title(Lang.tr("Tata letak"))
+        ui.section(Lang.tr("Ukuran"))
+        ui.card(
             ui.sliderRow(Lang.tr("Tinggi keyboard"), pf, "kb_h", 85, 110, 100, "%"),
             ui.sliderRow(Lang.tr("Tinggi saran teks"), pf, "sug_h", 70, 140, 100, "%"),
-            ui.sliderRow(Lang.tr("Tinggi kolom pencarian emoji"), pf, "search_h", 70, 120, 100, "%"),
+            ui.sliderRow(Lang.tr("Tinggi kolom pencarian emoji"), pf, "search_h", 70, 120, 100, "%")
+        )
+        ui.section(Lang.tr("Ikon bawah"))
+        ui.card(
+            ui.segmentRow(Lang.tr("Ikon kiri bawah"), arrayOf("Globe", "Emoji"), pf.getInt("left_icon", 0)) { pf.edit().putInt("left_icon", it).apply() },
             ui.sliderRow(Lang.tr("Posisi ikon globe & mic"), pf, "icon_y", -60, 60, 0),
             ui.sliderRow(Lang.tr("Ukuran ikon globe & mic"), pf, "icon_sz", 60, 140, 100, "%")
         )
         ui.footer(Lang.tr("Posisi ikon: nilai negatif menaikkan, positif menurunkan. Perubahan berlaku saat keyboard dibuka lagi."))
+    }
 
-        ui.section(Lang.tr("Mengetik"))
+    private fun typingPage(ui: Screen, pf: SharedPreferences) {
+        ui.title(Lang.tr("Pengetikan"))
+        ui.section(Lang.tr("Huruf awal"))
+        ui.card(ui.segmentRow(Lang.tr("Huruf awal"), arrayOf(Lang.tr("Otomatis"), Lang.tr("Kapital"), Lang.tr("Kecil")), pf.getInt("cap_mode", 0)) { pf.edit().putInt("cap_mode", it).apply() })
+        ui.footer(Lang.tr("Otomatis mengikuti aplikasi. Kapital: awal kalimat selalu besar. Kecil: selalu mulai huruf kecil."))
+        ui.section(Lang.tr("Bantuan"))
+        ui.card(ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"))
+        ui.section(Lang.tr("Respons"))
         ui.card(
             ui.switchRow(Lang.tr("Suara ketik"), pf, "sound"),
-            ui.switchRow(Lang.tr("Getar saat mengetik"), pf, "haptic"),
-            ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"),
-            ui.switchRow(Lang.tr("Pencarian emoji"), pf, "emoji_search"),
-            ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
+            ui.switchRow(Lang.tr("Getar saat mengetik"), pf, "haptic")
         )
+    }
 
+    private fun languagePage(ui: Screen, pf: SharedPreferences) {
+        ui.title(Lang.tr("Bahasa"))
         ui.section(Lang.tr("Bahasa keyboard"))
         ui.card(*Array(Langs.NAMES.size) { i ->
             ui.toggleRow(Langs.NAMES[i], (Langs.mask(this) and (1 shl i)) != 0) { on ->
@@ -67,17 +145,35 @@ class SetupActivity : Activity() {
             }
         })
         ui.footer(Lang.tr("Ketuk globe untuk berganti bahasa ketikan. Tekan lama globe untuk memilih langsung."))
-
         ui.section(Lang.tr("Bahasa"))
         ui.card(
             ui.navRow(Lang.tr("Bahasa"), ui.valueText(if (Lang.en) "English" else "Indonesia")) { startActivity(Intent(this, LanguageActivity::class.java)) }
         )
+    }
 
+    private fun emojiPage(ui: Screen, pf: SharedPreferences, pal: Palette) {
+        ui.title(Lang.tr("Emoji & Stiker"))
+        ui.section("Emoji")
+        ui.card(ui.switchRow(Lang.tr("Pencarian emoji"), pf, "emoji_search"))
         ui.section(Lang.tr("Alat"))
         ui.card(
             ui.navRow(Lang.tr("Stiker")) { startActivity(Intent(this, StickerActivity::class.java)) }
         )
+        ui.section(Lang.tr("Emoji buatan"))
+        ui.card(
+            ui.actionRow(Lang.tr("Hapus semua emoji buatan"), pal.red) {
+                AlertDialog.Builder(this)
+                    .setTitle(Lang.tr("Hapus semua emoji buatan?"))
+                    .setMessage(Lang.tr("Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus."))
+                    .setPositiveButton(Lang.tr("Hapus")) { _, _ -> GenStore.clear(this) }
+                    .setNegativeButton(Lang.tr("Batal"), null).show()
+            }
+        )
+        ui.footer(Lang.tr("Buat emoji gabungan: ketik dua emoji lalu ketuk Gabungkan, atau pakai tombol Gabung di panel emoji."))
+    }
 
+    private fun clipPage(ui: Screen, pf: SharedPreferences, pal: Palette) {
+        ui.title("Clipboard")
         ui.section("Clipboard")
         ui.card(
             ui.switchRow(Lang.tr("Simpan riwayat clipboard"), pf, "clip_on"),
@@ -90,27 +186,32 @@ class SetupActivity : Activity() {
             }
         )
         ui.footer(Lang.tr("Riwayat clipboard dan kata yang kamu ketik hanya disimpan di perangkat ini."))
+    }
 
-        ui.section(Lang.tr("Emoji buatan"))
+    private fun profilePage(ui: Screen, pf: SharedPreferences) {
+        val name = pf.getString("user_name", "") ?: ""
+        ui.title(Lang.tr("Profil"))
+        ui.section(Lang.tr("Profil"))
         ui.card(
-            ui.actionRow(Lang.tr("Hapus semua emoji buatan"), pal.red) {
-                AlertDialog.Builder(this)
-                    .setTitle(Lang.tr("Hapus semua emoji buatan?"))
-                    .setMessage(Lang.tr("Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus."))
-                    .setPositiveButton(Lang.tr("Hapus")) { _, _ -> GenStore.clear(this) }
-                    .setNegativeButton(Lang.tr("Batal"), null).show()
-            }
+            ui.inputRow(Lang.tr("Nama kamu"), name) { pf.edit().putString("user_name", it.trim()).apply() },
+            ui.segmentRow(Lang.tr("Tampilkan nama di"), arrayOf(Lang.tr("Tidak"), Lang.tr("Spasi"), "Header", Lang.tr("Keduanya")), pf.getInt("name_show", 0)) { pf.edit().putInt("name_show", it).apply() }
         )
-        ui.footer(Lang.tr("Buat emoji gabungan: ketik dua emoji lalu ketuk Gabungkan, atau pakai tombol Gabung di panel emoji."))
-
-        ui.section(Lang.tr("Dukungan"))
-        ui.card(ui.navRow(SupportConfig.LABEL) { openSupport() })
-        ui.show()
+        ui.card(
+            ui.sliderRow(Lang.tr("Kemiringan huruf nama"), pf, "name_skew", -30, 30, 0, "°"),
+            ui.sliderRow(Lang.tr("Putar nama di spasi"), pf, "name_rot", -30, 30, 0, "°")
+        )
+        ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
     }
 
     private fun openSupport() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupportConfig.URL))) }
         catch (_: Exception) { android.widget.Toast.makeText(this, Lang.tr("Tidak bisa membuka tautan"), android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        // halaman utama dibangun ulang agar nama/font terbaru ikut tampil
+        if (!blocked && intent.getStringExtra("page") == null) recreate()
     }
 
     override fun onResume() {

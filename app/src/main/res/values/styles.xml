@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ImeTheme" parent="@android:style/Theme.DeviceDefault.InputMethod">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>
