@@ -80,13 +80,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private var page = 0 // 0 huruf, 1 angka, 2 simbol, 3 emoji, 4 clipboard, 5 number pad
     private var wide = false // tata letak landscape lebar (huruf/angka)
     private var padExtra = ""
-    private var glassMode = 1 // 0 mati, 1 landscape saja, 2 semua
+    private var material = true // latar tembus pandang + blur
     private var glassNow = false
+    var barHidden = false
+        set(v) { if (field != v) { field = v; requestApplyInsets() } }
     var blurActive = false
         set(v) { if (field != v) { field = v; invalidate() } }
-    private val pGlass = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-    private var glassKey = ""
-    private var gBase: Shader? = null; private var gShine: Shader? = null; private var gRim: Shader? = null
     var showReturnArrow = true
     var returnLabel = ""
     var probs: Map<Char, Float> = emptyMap()
@@ -246,57 +245,43 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    fun glassOn() = glassMode == 2 || (glassMode == 1 && isLandNow())
-    fun cornerPx(): Float = if (isLandNow()) 70f * resources.displayMetrics.widthPixels / LW else 64f * resources.displayMetrics.widthPixels / DW
+    fun glassOn() = material
+    fun cornerPx(): Float = 22f * resources.displayMetrics.density
 
-    /** Warna tema, lalu tombol dibuat tembus pandang bila material kaca aktif. */
+    /** Warna tema; bila material aktif, tombol dibuat pejal agar terpisah jelas dari latar. */
     private fun applyColors(isLight: Boolean) {
         applyTheme(isLight)
         glassNow = glassOn()
         if (!glassNow) return
-        if (!isLight) { cKey = 0x40FFFFFF; cFunc = 0x26FFFFFF; cFuncDown = 0x70FFFFFF; cDiv = 0x33FFFFFF; cSug = 0xFFD6D6DB.toInt(); cPill = 0x33FFFFFF }
-        else { cKey = 0xEBFFFFFF.toInt(); cFunc = 0xA6A6ADBB.toInt(); cDiv = 0x33000000; cSug = 0xFF4A4A50.toInt(); cPill = 0x99FFFFFF.toInt() }
+        if (!isLight) {
+            cKey = 0xFF636367.toInt(); cFunc = cKey; cFuncDown = 0xFF8A8A8F.toInt(); cPopup = 0xFF7C7C81.toInt()
+            cShadow = 0x40000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt(); cPill = 0xFF4A4A4E.toInt()
+        } else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
     }
+
+    /** Warna material: tipis bila blur asli aktif, hampir pejal bila tidak (agar isi aplikasi tak tembus tajam). */
+    private fun materialColor(): Int =
+        if (light) (if (blurActive) 0xB8D6D8DE.toInt() else 0xFAD6D8DE.toInt())
+        else (if (blurActive) 0xA62A2A2C.toInt() else 0xFA2A2A2C.toInt())
 
     fun bgColor(): Int {
         if (!glassOn()) return cBg
-        if (bottomInset > 0) return Color.TRANSPARENT
-        return if (light) (if (blurActive) 0xB8CDD1DB.toInt() else 0xE6CDD1DB.toInt()) else (if (blurActive) 0xB826272C.toInt() else 0xE626272C.toInt())
+        return if (bottomInset > 0) Color.TRANSPARENT else materialColor()
     }
     fun isLight(): Boolean = light
 
-    /** Latar: material tembus pandang + gradasi halus + kilau kaca. Blur asli diatur di jendela keyboard (Android 12+). */
+    /** Satu warna rata tanpa garis tepi atau kilau; blur dikerjakan sistem di belakang jendela keyboard. */
     private fun drawBackground(c: Canvas) {
-        val w = width.toFloat(); val h = height.toFloat()
-        val r = if (wide) 70f * scale else 64f * scale
-        rf.set(0f, 0f, w, h + 80f)
-        if (!glassNow) { pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
-        val key = "$width,$height,$light,$blurActive"
-        if (key != glassKey) {
-            glassKey = key
-            val a = if (blurActive) 0xB0 else 0xE6
-            fun col(rgb: Int) = (a shl 24) or rgb
-            gBase = LinearGradient(0f, 0f, 0f, h,
-                if (light) intArrayOf(col(0xEDEFF5), col(0xD8DBE4), col(0xCBCFDA)) else intArrayOf(col(0x47484F), col(0x303137), col(0x25262C)),
-                floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-            gShine = RadialGradient(w * 0.18f, 0f, max(1f, w * 0.55f),
-                if (light) 0x80FFFFFF.toInt() else 0x2AFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-            gRim = LinearGradient(0f, 0f, 0f, max(1f, h * 0.45f),
-                if (light) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
-        }
-        pGlass.style = Paint.Style.FILL
-        pGlass.color = Color.BLACK; pGlass.shader = gBase; c.drawRoundRect(rf, r, r, pGlass)
-        pGlass.shader = gShine; c.drawRoundRect(rf, r, r, pGlass)
-        val sw = 1.2f * resources.displayMetrics.density
-        pGlass.style = Paint.Style.STROKE; pGlass.strokeWidth = sw; pGlass.shader = gRim
-        rf.set(sw / 2, sw / 2, w - sw / 2, h + 80f); c.drawRoundRect(rf, r, r, pGlass)
-        pGlass.shader = null
+        val r = cornerPx()
+        rf.set(0f, 0f, width.toFloat(), height + r + 1f)
+        pKey.color = if (glassNow) materialColor() else cBg
+        c.drawRoundRect(rf, r, r, pKey)
     }
 
     fun loadPrefs() {
         val t = prefs.getInt("theme", 0)
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        glassMode = prefs.getInt("glass", 1)
+        material = prefs.getBoolean("material", true)
         applyColors(t == 1 || (t == 2 && !sysDark))
         layouts.clear()
         searchEnabled = prefs.getBoolean("emoji_search", true)
@@ -592,7 +577,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     override fun onApplyWindowInsets(i: WindowInsets): WindowInsets {
         @Suppress("DEPRECATION")
         val b = i.systemWindowInsetBottom
-        if (b != bottomInset) { bottomInset = b; requestLayout() }
+        // bila bar sistem disembunyikan, sisakan jarak kecil untuk gestur
+        val pad = if (barHidden) maxOf(b, (8f * resources.displayMetrics.density).toInt()) else b
+        if (pad != bottomInset) { bottomInset = pad; requestLayout() }
         return i
     }
 

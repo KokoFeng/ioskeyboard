@@ -25,11 +25,18 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Latar tembus pandang (blur)" to "Translucent background (blur)",
+        "Blur di HP ini: aktif." to "Blur on this phone: active.",
+        "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal." to "Blur on this phone: unavailable, background is nearly solid.",
+        "Bar sistem" to "System bar",
+        "Sembunyikan bar bawah" to "Hide bottom bar",
+        "Menyembunyikan panah turun dan tombol ganti keyboard. Sebagian HP menolak. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Hides the down arrow and keyboard switch button. Some phones refuse. Close the keyboard with the back gesture; switch keyboards from the globe menu.",
+        "HP ini di bawah Android 15, jadi bar bawah milik sistem tidak bisa disembunyikan oleh keyboard." to "This phone is below Android 15, so the keyboard can't hide the system bottom bar.",
         "Coba" to "Try",
         "Coba keyboard" to "Try keyboard",
         "Huruf, angka, dan telepon" to "Letters, numbers, and phone",
         "Keyboard" to "Keyboard",
-        "Tema, font, latar kaca" to "Theme, font, glass background",
+        "Tema, font, latar" to "Theme, font, background",
         "Tata letak" to "Layout",
         "Ukuran dan posisi" to "Size and position",
         "Pengetikan" to "Typing",

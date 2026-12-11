@@ -7,6 +7,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.view.WindowManager
+import android.view.WindowInsets
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
@@ -192,7 +193,21 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onEvaluateFullscreenMode() = false
 
-    override fun onWindowShown() { super.onWindowShown(); applyMaterial() }
+    override fun onWindowShown() { super.onWindowShown(); applyMaterial(); applyImeBar() }
+
+    /**
+     * Minta sistem menyembunyikan bar bawah keyboard (panah turun & tombol ganti keyboard).
+     * Berlaku di Android 15+ bila sistem mengizinkan; ganti keyboard tetap ada di menu globe.
+     */
+    private fun applyImeBar() {
+        if (Build.VERSION.SDK_INT < 35 || !::kv.isInitialized) return
+        try {
+            val c = window?.window?.insetsController ?: return
+            val hide = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("hide_ime_bar", true)
+            kv.barHidden = hide
+            if (hide) c.hide(WindowInsets.Type.captionBar()) else c.show(WindowInsets.Type.captionBar())
+        } catch (_: Exception) {}
+    }
 
     /** Blur asli di belakang keyboard (Android 12+, bila HP mengizinkan); selain itu hanya material tembus pandang. */
     private fun applyMaterial() {
@@ -202,11 +217,12 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         if (Build.VERSION.SDK_INT >= 31) try {
             blur = kv.glassOn() && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
             val r = kv.cornerPx()
+            // radius harus seragam agar area blur ikut membulat
             w.setBackgroundDrawable(GradientDrawable().apply {
                 setColor(if (blur) 0x01000000 else Color.TRANSPARENT)
-                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                cornerRadius = r
             })
-            w.setBackgroundBlurRadius(if (blur) (28 * resources.displayMetrics.density).toInt() else 0)
+            w.setBackgroundBlurRadius(if (blur) (32 * resources.displayMetrics.density).toInt() else 0)
         } catch (_: Exception) { blur = false }
         kv.blurActive = blur
     }
@@ -217,6 +233,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         autoCorrect = pf.getBoolean("autocorrect", true)
         if (::kv.isInitialized) kv.loadPrefs()
         applyMaterial()
+        applyImeBar()
         try {
             val w = window?.window ?: return
             val follow = pf.getBoolean("nav_follow", true)

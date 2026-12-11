@@ -206,8 +206,6 @@ class OnboardingActivity : Activity() {
                 header(box, "◐", "Tampilan", "Bisa diubah lagi di pengaturan.")
                 section(box, "Tema")
                 choices(box, "theme", 0, listOf("Gelap" to "", "Terang" to "", "Ikut sistem" to ""))
-                section(box, "Latar kaca")
-                choices(box, "glass", 1, listOf("Mati" to "", "Landscape saja" to "Portrait tetap seperti biasa", "Semua posisi" to ""))
             }
             6 -> {
                 header(box, "✎", "Coba Keyboard", "Ketuk kolom di bawah.")

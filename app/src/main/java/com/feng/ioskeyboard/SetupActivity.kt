@@ -59,7 +59,7 @@ class SetupActivity : Activity() {
         ui.card(ui.categoryRow("⌨", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") })
         ui.section(Lang.tr("Keyboard"))
         ui.card(
-            ui.categoryRow("◐", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar kaca")) { open("look") },
+            ui.categoryRow("◐", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar")) { open("look") },
             ui.categoryRow("▦", 0xFF8E8E93.toInt(), Lang.tr("Tata letak"), Lang.tr("Ukuran dan posisi")) { open("layout") },
             ui.categoryRow("Aa", 0xFF34C759.toInt(), Lang.tr("Pengetikan"), Lang.tr("Huruf awal, koreksi, suara, getar")) { open("typing") },
             ui.categoryRow("A", 0xFF32ADE6.toInt(), Lang.tr("Bahasa"), Lang.tr("Bahasa ketikan dan aplikasi")) { open("lang") }
@@ -97,10 +97,17 @@ class SetupActivity : Activity() {
         )
         ui.section(Lang.tr("Latar"))
         ui.card(
-            ui.segmentRow(Lang.tr("Latar kaca"), arrayOf(Lang.tr("Mati"), "Landscape", Lang.tr("Semua")), pf.getInt("glass", 1)) { pf.edit().putInt("glass", it).apply() },
+            ui.switchRow(Lang.tr("Latar tembus pandang (blur)"), pf, "material"),
             ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
         )
-        ui.footer(Lang.tr("Blur asli butuh Android 12 ke atas dan blur jendela aktif di HP. Selain itu latar tampil tembus pandang tanpa blur."))
+        val blur = android.os.Build.VERSION.SDK_INT >= 31 &&
+            (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled
+        ui.footer(Lang.tr(if (blur) "Blur di HP ini: aktif." else "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal."))
+        ui.section(Lang.tr("Bar sistem"))
+        ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
+        ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
+            "Menyembunyikan panah turun dan tombol ganti keyboard. Sebagian HP menolak. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
+            else "HP ini di bawah Android 15, jadi bar bawah milik sistem tidak bisa disembunyikan oleh keyboard."))
     }
 
     private fun layoutPage(ui: Screen, pf: SharedPreferences) {
