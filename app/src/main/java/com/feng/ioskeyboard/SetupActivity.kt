@@ -106,8 +106,8 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
-            "Menyembunyikan panah turun dan tombol ganti keyboard (cara resmi Android 15+ dan cara tambahan). Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
-            else "Di bawah Android 15 keyboard menyembunyikan ikon bar itu dengan cara tidak resmi; bisa gagal di sebagian HP. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."))
+            "Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."
+            else "Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."))
     }
 
     private fun layoutPage(ui: Screen, pf: SharedPreferences) {
@@ -121,7 +121,6 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Ikon bawah"))
         ui.card(
             ui.segmentRow(Lang.tr("Ikon kiri bawah"), arrayOf("Globe", "Emoji", Lang.tr("Keduanya")), pf.getInt("left_icon", 0)) { pf.edit().putInt("left_icon", it).apply() },
-            ui.switchRow(Lang.tr("Ikon pindai teks"), pf, "icon_scan"),
             ui.sliderRow(Lang.tr("Posisi ikon globe & mic"), pf, "icon_y", -60, 60, 0),
             ui.sliderRow(Lang.tr("Ukuran ikon globe & mic"), pf, "icon_sz", 60, 140, 100, "%")
         )

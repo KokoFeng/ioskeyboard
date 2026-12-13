@@ -124,7 +124,9 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onScan() {
         try { requestHideSelf(0) } catch (_: Exception) {}
-        startActivity(Intent(this, ScanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        val h = if (::kv.isInitialized) kv.height else 0 // panel pindai setinggi keyboard
+        startActivity(Intent(this, ScanActivity::class.java).putExtra("h", h)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
@@ -290,10 +292,12 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             blur = kv.glassOn() && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
             val r = kv.cornerPx()
             // radius harus seragam agar area blur ikut membulat
-            w.setBackgroundDrawable(GradientDrawable().apply {
+            val gd = GradientDrawable().apply {
                 setColor(if (blur) 0x01000000 else Color.TRANSPARENT)
                 cornerRadius = r
-            })
+            }
+            // dilebarkan ke bawah supaya sudut bawah tidak membulat (hanya sudut atas)
+            w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(gd, 0, 0, 0, -(r * 3).toInt()))
             w.setBackgroundBlurRadius(if (blur) (32 * resources.displayMetrics.density).toInt() else 0)
         } catch (_: Exception) { blur = false }
         kv.blurActive = blur

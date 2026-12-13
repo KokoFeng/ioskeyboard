@@ -65,7 +65,7 @@ class ScanActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Lang.load(this)
-        val root = FrameLayout(this).apply { setBackgroundColor(0x66000000) }
+        val root = FrameLayout(this).apply { setBackgroundColor(0x40000000) }
         root.setOnClickListener { finish() }
         sheet = FrameLayout(this).apply {
             background = GradientDrawable().apply {
@@ -74,7 +74,7 @@ class ScanActivity : Activity() {
             }
             isClickable = true
         }
-        val sh = (resources.displayMetrics.heightPixels * 0.56f).toInt()
+        val sh = intent.getIntExtra("h", 0).let { if (it > dp(200f)) it else (resources.displayMetrics.heightPixels * 0.5f).toInt() }
         root.addView(sheet, FrameLayout.LayoutParams(-1, sh, Gravity.BOTTOM))
 
         // pegangan kecil di atas panel
@@ -88,7 +88,7 @@ class ScanActivity : Activity() {
             override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(22f)) }
         }
         sheet.addView(holder, FrameLayout.LayoutParams(-1, -1).apply {
-            topMargin = dp(26f).toInt(); bottomMargin = dp(88f).toInt(); leftMargin = dp(14f).toInt(); rightMargin = dp(14f).toInt()
+            topMargin = dp(22f).toInt(); bottomMargin = dp(74f).toInt(); leftMargin = dp(14f).toInt(); rightMargin = dp(14f).toInt()
         })
         tv = TextureView(this)
         holder.addView(tv, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
@@ -108,7 +108,7 @@ class ScanActivity : Activity() {
             background = GradientDrawable().apply { setColor(0x99000000.toInt()); shape = GradientDrawable.OVAL }
             setOnClickListener { finish() }
         }
-        sheet.addView(close, FrameLayout.LayoutParams(dp(38f).toInt(), dp(38f).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = dp(34f).toInt(); rightMargin = dp(22f).toInt() })
+        sheet.addView(close, FrameLayout.LayoutParams(dp(38f).toInt(), dp(38f).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = dp(30f).toInt(); rightMargin = dp(22f).toInt() })
 
         val insert = TextView(this).apply {
             text = Lang.tr("Sisipkan"); setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER
@@ -116,7 +116,7 @@ class ScanActivity : Activity() {
             background = GradientDrawable().apply { setColor(0xFF0A84FF.toInt()); cornerRadius = dp(26f) }
             setOnClickListener { insertNow() }
         }
-        sheet.addView(insert, FrameLayout.LayoutParams(dp(180f).toInt(), dp(52f).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(18f).toInt() })
+        sheet.addView(insert, FrameLayout.LayoutParams(dp(170f).toInt(), dp(48f).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(13f).toInt() })
         setContentView(root)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
     }

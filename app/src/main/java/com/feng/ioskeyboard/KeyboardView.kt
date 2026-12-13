@@ -110,6 +110,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private val pGlass = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private var edgeKey = ""
     private var edgeShader: Shader? = null
+    private var bottomShader: Shader? = null
     private var clipSugFile: File? = null
     private var clipSugBmp: Bitmap? = null
     private var langFlash = ""
@@ -274,37 +275,48 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     /** Warna material: tipis bila blur asli aktif, hampir pejal bila tidak (agar isi aplikasi tak tembus tajam). */
+    private fun materialRgb(): Int = if (light) 0xFFD6D8DE.toInt() else 0xFF1C1C1E.toInt()
     private fun materialColor(): Int =
         if (light) (if (blurActive) 0xB8D6D8DE.toInt() else 0xFAD6D8DE.toInt())
         else (if (blurActive) 0xB01C1C1E.toInt() else 0xFA1C1C1E.toInt())
 
     fun bgColor(): Int {
         if (!glassOn()) return cBg
-        return if (bottomInset > 0) Color.TRANSPARENT else materialColor()
+        return if (bottomInset > 0) Color.TRANSPARENT else materialRgb()
     }
     fun isLight(): Boolean = light
 
-    /** Material rata dengan tepi bergradasi halus (terang di atas, memudar ke bawah), keempat sudut membulat. */
+    /**
+     * Material translucent: hanya sudut atas membulat. Pinggir dan atas diberi gradasi buram yang halus
+     * (tanpa garis tegas); bagian bawah memudar menjadi warna pejal yang sama dengan bar sistem di bawahnya,
+     * jadi tidak ada batas.
+     */
     private fun drawBackground(c: Canvas) {
         val r = cornerPx(); val w = width.toFloat(); val h = height.toFloat()
         if (!glassNow) { rf.set(0f, 0f, w, h + r + 1f); pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
-        rf.set(0f, 0f, w, h)
+        rf.set(0f, 0f, w, h + r + 1f)
         pKey.color = materialColor(); c.drawRoundRect(rf, r, r, pKey)
+        val d = resources.displayMetrics.density
         val key = "$width,$height,$light"
         if (key != edgeKey) {
             edgeKey = key
+            val rgb = materialRgb() and 0x00FFFFFF
             edgeShader = LinearGradient(0f, 0f, 0f, h,
-                if (light) 0xCCFFFFFF.toInt() else 0x59FFFFFF, if (light) 0x40FFFFFF else 0x12FFFFFF, Shader.TileMode.CLAMP)
+                if (light) 0xA0FFFFFF.toInt() else 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            bottomShader = LinearGradient(0f, h - 34f * d, 0f, h, rgb, rgb or (0xFF shl 24), Shader.TileMode.CLAMP)
         }
-        val d = resources.displayMetrics.density
-        val ws = floatArrayOf(1.2f, 3f, 7f); val al = intArrayOf(255, 80, 34)
+        // pinggir: beberapa garis tebal berlapis dengan alpha kecil = gradasi lembut, memudar ke bawah
+        val ws = floatArrayOf(3f, 6f, 10f, 15f); val al = intArrayOf(120, 70, 40, 22)
         pGlass.style = Paint.Style.STROKE; pGlass.shader = edgeShader
-        for (i in 0..2) {
+        for (i in ws.indices) {
             val sw = ws[i] * d; pGlass.strokeWidth = sw; pGlass.alpha = al[i]
-            rf.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2)
+            rf.set(sw / 2, sw / 2, w - sw / 2, h + r * 3f)
             c.drawRoundRect(rf, r - sw / 2, r - sw / 2, pGlass)
         }
-        pGlass.shader = null; pGlass.alpha = 255
+        pGlass.shader = null; pGlass.alpha = 255; pGlass.style = Paint.Style.FILL
+        pGlass.shader = bottomShader
+        c.drawRect(0f, h - 34f * d, w, h, pGlass)
+        pGlass.shader = null
     }
 
     fun loadPrefs() {
@@ -418,7 +430,6 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val s = 90f * iconSz
         k += Key("emoji", EMOJI, 83f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         if (iconMode != 1) k += Key("globe", GLOBE, 191f - s / 2, iconCy() - s / 2, s, s, K_ICON)
-        if (iconScan) k += Key("scan", SCAN, 1679f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         k += Key("mic", MIC, 1785f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         return k
     }
@@ -461,7 +472,6 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val both = iconMode == 2
         if (iconMode != 1) add("globe", GLOBE, if (both) 100f else 135f)
         if (iconMode >= 1) add("emoji", EMOJI, if (both) 218f else 135f)
-        if (iconScan) add("scan", SCAN, 820f)
         add("mic", MIC, 945f)
         return out
     }
@@ -1000,7 +1010,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val a = if (down.indexOfValue(k) >= 0) 140 else 255
         val col = if (k.code == MIC && micActive) cBlueDown else cFg
         when (k.code) {
-            EMOJI -> drawSf(c, sfSmile, cx, cy, 70f * iconSz * tf, col, a)
+            EMOJI -> {
+                val h = 38f * iconSz * tf
+                rf.set(cx - h, cy - h, cx + h, cy + h)
+                pBmp.alpha = a; pBmp.colorFilter = null
+                c.drawBitmap(if (light) kbEmojiBlack else kbEmojiWhite, null, rf, pBmp)
+                pBmp.alpha = 255
+            }
             GLOBE -> drawSf(c, sfGlobe, cx, cy, 68f * iconSz * tf, col, a)
             SCAN -> drawSf(c, sfScan, cx, cy, 66f * iconSz * tf, col, a)
             else -> drawSf(c, sfMic, cx, cy, 80f * iconSz * tf, col, a)
@@ -1016,7 +1032,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun drawArrow(c: Canvas, cx: Float, cy: Float) { drawSf(c, sfReturn, cx, cy, 62f, Color.WHITE) }
 
-    private fun drawSmiley(c: Canvas, cx: Float, cy: Float) { drawSf(c, sfSmile, cx, cy, 66f, cFg) }
+    private fun drawSmiley(c: Canvas, cx: Float, cy: Float) {
+        rf.set(cx - 36f, cy - 36f, cx + 36f, cy + 36f)
+        pBmp.alpha = 255; pBmp.colorFilter = null
+        c.drawBitmap(if (light) kbEmojiBlack else kbEmojiWhite, null, rf, pBmp)
+    }
 
     private fun drawPopup(c: Canvas, k: Key) {
         val bw = k.w * 1.5f; val bh = k.h * 1.25f
@@ -1036,7 +1056,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     // ---------- menu tekan-tahan globe (seperti iOS) ----------
     /** Susunan baris menu: 0 pengaturan, 10..14 bahasa aktif, 3 emoji, 4 clipboard, 5 ganti keyboard, 6 ikon satu tangan. */
-    private fun menuModel(): List<Int> = listOf(0) + Langs.enabled(context).map { 10 + it } + (if (land) listOf(3, 4, 5) else listOf(3, 4, 5, 6))
+    private fun menuModel(): List<Int> = listOf(0) + Langs.enabled(context).map { 10 + it } + (if (land) listOf(3, 4, 7, 5) else listOf(3, 4, 7, 5, 6))
     private fun menuCols() = if (land) 2 else 1
     private fun menuRows() = (menuModel().size + menuCols() - 1) / menuCols()
     private fun menuW() = if (land) 480f else MENU_W
@@ -1076,6 +1096,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 code in 10..14 -> Langs.NAMES[code - 10]
                 code == 3 -> "Emoji"
                 code == 4 -> "Clipboard"
+                code == 7 -> Lang.tr("Pindai teks")
                 else -> Lang.tr("Ganti keyboard")
             }
             val sel = code in 10..14 && code - 10 == langIdx
@@ -1085,6 +1106,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
             pTxt.color = cFg
             c.drawText(label, x0 + 46f, y0 + mr / 2 + pTxt.textSize * 0.34f, pTxt)
+            if (code == 7) drawSf(c, sfScan, x0 + menuW() - 70f, y0 + mr / 2, min(44f, mr * 0.55f), cFg)
         }
         pTxt.textAlign = Paint.Align.CENTER
     }
@@ -1121,6 +1143,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             code in 10..14 -> setLanguage(code - 10)
             code == 3 -> { page = 3; searchMode = false; scrollPx = 0f; if (query.isEmpty() && tab == 0) reloadStickers() }
             code == 4 -> { page = 4; searchMode = false; scrollPx = 0f; scroller.forceFinished(true); reloadClip() }
+            code == 7 -> l.onScan()
             code == 5 -> l.onGlobe(false)
             code == 6 -> {
                 val i = ((x - MENU_L) / (MENU_W / 3)).toInt().coerceIn(0, 2)

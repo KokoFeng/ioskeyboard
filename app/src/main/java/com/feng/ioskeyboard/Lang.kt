@@ -25,6 +25,9 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Pindai teks" to "Scan text",
+        "Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif." to "Can only hide the bottom bar when the keyboard draws it (Android 15+). The system's own bar can't be hidden without root. The keyboard switch button there usually shows only when more than one keyboard is enabled.",
+        "Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif." to "Below Android 15 that bottom bar is drawn by the system, so it can't be hidden without root. The keyboard switch button there usually shows only when more than one keyboard is enabled.",
         "Arahkan kamera ke teks" to "Point the camera at text",
         "Sisipkan" to "Insert",
         "Belum ada teks terdeteksi" to "No text detected yet",

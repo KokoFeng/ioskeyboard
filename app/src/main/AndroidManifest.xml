@@ -23,6 +23,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".ScanActivity" android:exported="false" android:theme="@style/ScanTheme"
+            android:taskAffinity=""
             android:screenOrientation="portrait" android:excludeFromRecents="true" />
         <activity android:name=".StickerActivity" android:exported="true" android:taskAffinity="" android:excludeFromRecents="true" android:label="Stiker KeyOS">
             <intent-filter>
