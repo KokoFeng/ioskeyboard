@@ -8,6 +8,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.PixelFormat
 import android.view.WindowManager
 import android.view.WindowInsets
+import android.view.ViewGroup
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.SystemClock
@@ -72,8 +73,26 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             val clip = cm?.primaryClip ?: return
             val d = clip.description
             if (Build.VERSION.SDK_INT >= 33 && d.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) return
-            if (ClipStore.capture(this, clip) && ::kv.isInitialized) kv.reloadClip()
+            if (ClipStore.capture(this, clip)) {
+                if (::kv.isInitialized) kv.reloadClip()
+                if (d.hasMimeType("image/*")) {
+                    val it = ClipStore.list(this, ClipStore.T_IMAGE).maxByOrNull { x -> x.ts }
+                    if (it != null) { pendingClipImg = ClipStore.imageFile(this, it); pendingClipAt = SystemClock.uptimeMillis(); if (::kv.isInitialized) refresh() }
+                }
+            }
         } catch (_: Exception) {}
+    }
+
+    private var pendingClipImg: File? = null
+    private var pendingClipAt = 0L
+
+    /** Gambar yang baru disalin (maks 2 menit) dan didukung kolom ketik, untuk saran tempel. */
+    private fun activeClipImg(): File? {
+        val f = pendingClipImg ?: return null
+        if (SystemClock.uptimeMillis() - pendingClipAt > 120_000L || !f.exists()) { pendingClipImg = null; return null }
+        val ei = currentInputEditorInfo ?: return null
+        val ok = try { EditorInfoCompat.getContentMimeTypes(ei).any { ClipDescription.compareMimeTypes("image/png", it) } } catch (_: Exception) { false }
+        return if (ok) f else null
     }
 
     private fun isEmojiStr(s: String): Boolean {
@@ -103,6 +122,21 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         } catch (_: Exception) { null }
     }
 
+    override fun onScan() {
+        try { requestHideSelf(0) } catch (_: Exception) {}
+        startActivity(Intent(this, ScanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        if (attribute == null) return
+        // hasil pindai teks dari ScanActivity dimasukkan begitu kolom ketik aktif lagi
+        ScanBridge.take()?.let { t ->
+            currentInputConnection?.commitText(t, 1)
+            word.setLength(0)
+        }
+    }
+
     override fun onCombine(a: String, b: String) {
         startActivity(Intent(this, CombineActivity::class.java).putExtra("a", a).putExtra("b", b).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
@@ -121,6 +155,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val ic = currentInputConnection ?: return
         val ok = EditorInfoCompat.getContentMimeTypes(ei).any { ClipDescription.compareMimeTypes("image/png", it) }
         if (!ok) { Toast.makeText(this, Lang.tr("Aplikasi ini tidak mendukung gambar dari keyboard"), Toast.LENGTH_SHORT).show(); return }
+        pendingClipImg = null
         val uri: Uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
         var flags = 0
         if (Build.VERSION.SDK_INT >= 25) flags = InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION
@@ -195,17 +230,48 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onWindowShown() { super.onWindowShown(); applyMaterial(); applyImeBar() }
 
+    private var navHider: android.view.ViewTreeObserver.OnPreDrawListener? = null
+
+    /** Cari bar navigasi IME milik framework (ada di proses keyboard ini) dan sembunyikan. */
+    private fun hideNavFrames() {
+        val root = window?.window?.decorView as? ViewGroup ?: return
+        fun walk(v: View) {
+            if (v.javaClass.name.startsWith("android.inputmethodservice.navigationbar")) {
+                if (v.visibility != View.GONE) v.visibility = View.GONE
+                return
+            }
+            if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i))
+        }
+        walk(root)
+    }
+
     /**
-     * Minta sistem menyembunyikan bar bawah keyboard (panah turun & tombol ganti keyboard).
-     * Berlaku di Android 15+ bila sistem mengizinkan; ganti keyboard tetap ada di menu globe.
+     * Menyembunyikan bar bawah keyboard (panah turun + tombol ganti keyboard) tanpa root.
+     * Android 15+: lewat API resmi (hide captionBar). Semua versi: ikon bar milik framework
+     * di jendela keyboard ini disembunyikan (cara tidak resmi, bisa gagal di sebagian HP).
+     * Ganti keyboard tetap bisa lewat menu globe.
      */
     private fun applyImeBar() {
-        if (Build.VERSION.SDK_INT < 35 || !::kv.isInitialized) return
+        if (!::kv.isInitialized) return
+        val hide = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("hide_ime_bar", true)
+        kv.barHidden = hide && Build.VERSION.SDK_INT >= 35
+        if (Build.VERSION.SDK_INT >= 35) try {
+            val c = window?.window?.insetsController
+            if (c != null) { if (hide) c.hide(WindowInsets.Type.captionBar()) else c.show(WindowInsets.Type.captionBar()) }
+        } catch (_: Exception) {}
         try {
-            val c = window?.window?.insetsController ?: return
-            val hide = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("hide_ime_bar", true)
-            kv.barHidden = hide
-            if (hide) c.hide(WindowInsets.Type.captionBar()) else c.show(WindowInsets.Type.captionBar())
+            val decor = window?.window?.decorView ?: return
+            val vto = decor.viewTreeObserver
+            if (hide) {
+                hideNavFrames()
+                if (navHider == null && vto.isAlive) {
+                    val l = android.view.ViewTreeObserver.OnPreDrawListener { hideNavFrames(); true }
+                    navHider = l; vto.addOnPreDrawListener(l)
+                }
+            } else {
+                navHider?.let { if (vto.isAlive) vto.removeOnPreDrawListener(it) }
+                navHider = null
+            }
         } catch (_: Exception) {}
     }
 
@@ -213,6 +279,12 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     private fun applyMaterial() {
         if (!::kv.isInitialized) return
         val w = window?.window ?: return
+        // landscape: izinkan jendela keyboard melebar sampai area kamera/cutout
+        if (Build.VERSION.SDK_INT >= 28) try {
+            val lp = w.attributes
+            val m = if (Build.VERSION.SDK_INT >= 30) 3 else 1
+            if (lp.layoutInDisplayCutoutMode != m) { lp.layoutInDisplayCutoutMode = m; w.attributes = lp }
+        } catch (_: Exception) {}
         var blur = false
         if (Build.VERSION.SDK_INT >= 31) try {
             blur = kv.glassOn() && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
@@ -305,7 +377,9 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         ic.commitText(s, 1)
         combinePair = if (isEmojiStr(s)) detectCombine() else null
         val c = s[0]
-        if (s.length == 1 && (c.isLetter() || (c == '\'' && word.isNotEmpty()))) word.append(c)
+        val allDig = word.isNotEmpty() && word.all { it.isDigit() }
+        if (s.length == 1 && c.isDigit() && (word.isEmpty() || allDig)) word.append(c)
+        else if (s.length == 1 && !allDig && (c.isLetter() || (c == '\'' && word.isNotEmpty()))) word.append(c)
         else { finishWord(); if (s == "." || s == "!" || s == "?") updateShiftFromContext() }
         lastSpaceAt = 0
         refresh()
@@ -339,7 +413,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
                 lastSpaceAt = 0; updateShiftFromContext(); refresh(); return
             }
         }
-        if (suggestOn && autoOn() && word.isNotEmpty()) {
+        if (suggestOn && autoOn() && word.isNotEmpty() && !word.all { it.isDigit() }) {
             val fix = pred.autocorrect(word.toString())
             if (fix != null) {
                 ic.deleteSurroundingText(word.length, 0)
@@ -453,6 +527,11 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         if (t.isEmpty()) return
         lastOwnEdit = SystemClock.uptimeMillis()
         val typed = word.toString()
+        if (isEmojiStr(t)) {
+            // emoji ditambahkan setelah kata, kata tetap
+            ic.commitText(if (typed.isNotEmpty()) " $t " else "$t ", 1)
+            finishWord(); lastSpaceAt = 0; updateShiftFromContext(); refresh(); return
+        }
         if (slot == 0 && typed.isNotEmpty()) {
             // kata ketikan sendiri: simpan apa adanya
             pred.learn(prevWord, typed)
@@ -475,20 +554,33 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             sugList = arrayOf("", "", ""); kv.probs = emptyMap(); kv.setSuggestions("", "", "", false); kv.setCombine(combinePair); return
         }
         kv.setCombine(null)
+        kv.setClipSuggestion(if (suggestOn && word.isEmpty()) activeClipImg() else null)
         if (!suggestOn) { kv.probs = emptyMap(); kv.setSuggestions("", "", "", false); sugList = arrayOf("", "", ""); return }
         val w = word.toString()
         if (w.isEmpty() && !started) {
             sugList = arrayOf("", "", ""); kv.probs = emptyMap(); kv.setSuggestions("", "", "", false)
         } else if (w.isEmpty()) {
             val n = pred.nextWord(prevWord)
-            sugList = arrayOf(n.getOrElse(0) { "" }, n.getOrElse(1) { "" }, n.getOrElse(2) { "" })
+            val em = prevWord?.let { SugExtra.emojiFor(it) }
+            sugList = arrayOf(n.getOrElse(0) { "" }, n.getOrElse(1) { "" }, em ?: n.getOrElse(2) { "" })
             kv.probs = emptyMap()
             kv.setSuggestions(sugList[0], sugList[1], sugList[2], false)
+        } else if (w.all { it.isDigit() }) {
+            // angka: versi bertitik ribuan, atau kata (1 -> satu), atau persen
+            val lang = Langs.cur(this)
+            val g = SugExtra.grouped(w, lang); val wd = SugExtra.wordFor(w, lang)
+            val a = g ?: wd ?: ""
+            val b = if (g != null) (wd ?: "") else if (w.length <= 3) "$w%" else ""
+            sugList = arrayOf(w, a, b)
+            kv.probs = emptyMap()
+            kv.setSuggestions("«$w»", a, b, false)
         } else {
             val fix = if (autoOn()) pred.autocorrect(w) else null
             val s = pred.suggest(w, prevWord, 3)
-            val best = fix ?: s.getOrNull(0) ?: ""
-            val second = s.firstOrNull { it != best } ?: ""
+            var best = fix ?: s.getOrNull(0) ?: ""
+            SugExtra.digitsFor(w)?.let { best = it } // kata angka -> angka
+            var second = s.firstOrNull { it != best } ?: ""
+            (SugExtra.emojiFor(w) ?: SugExtra.emojiFor(best))?.let { second = it }
             sugList = arrayOf(w, best, second)
             kv.probs = pred.nextLetters(w)
             kv.setSuggestions("«$w»", cased(w, best), cased(w, second), fix != null)
@@ -508,7 +600,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     private fun finishWord() {
         if (word.isNotEmpty()) {
             val w = word.toString()
-            if (suggestOn) pred.learn(prevWord, w)
+            if (suggestOn && w.any { it.isLetter() }) pred.learn(prevWord, w)
             prevWord = w.lowercase()
             word.setLength(0)
         }

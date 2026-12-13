@@ -25,13 +25,21 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Arahkan kamera ke teks" to "Point the camera at text",
+        "Sisipkan" to "Insert",
+        "Belum ada teks terdeteksi" to "No text detected yet",
+        "Izin kamera diperlukan untuk memindai teks" to "Camera permission is needed to scan text",
+        "Kamera tidak bisa dibuka" to "Couldn't open the camera",
+        "Tempel gambar" to "Paste image",
+        "Keduanya" to "Both",
+        "Ikon pindai teks" to "Scan text icon",
         "Latar tembus pandang (blur)" to "Translucent background (blur)",
         "Blur di HP ini: aktif." to "Blur on this phone: active.",
         "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal." to "Blur on this phone: unavailable, background is nearly solid.",
         "Bar sistem" to "System bar",
         "Sembunyikan bar bawah" to "Hide bottom bar",
-        "Menyembunyikan panah turun dan tombol ganti keyboard. Sebagian HP menolak. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Hides the down arrow and keyboard switch button. Some phones refuse. Close the keyboard with the back gesture; switch keyboards from the globe menu.",
-        "HP ini di bawah Android 15, jadi bar bawah milik sistem tidak bisa disembunyikan oleh keyboard." to "This phone is below Android 15, so the keyboard can't hide the system bottom bar.",
+        "Menyembunyikan panah turun dan tombol ganti keyboard (cara resmi Android 15+ dan cara tambahan). Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Hides the down arrow and keyboard switch button (official on Android 15+, plus an extra method). Close the keyboard with the back gesture; switch keyboards from the globe menu.",
+        "Di bawah Android 15 keyboard menyembunyikan ikon bar itu dengan cara tidak resmi; bisa gagal di sebagian HP. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Below Android 15 the keyboard hides that bar's icons with an unofficial method; it may fail on some phones. Close the keyboard with the back gesture; switch keyboards from the globe menu.",
         "Coba" to "Try",
         "Coba keyboard" to "Try keyboard",
         "Huruf, angka, dan telepon" to "Letters, numbers, and phone",

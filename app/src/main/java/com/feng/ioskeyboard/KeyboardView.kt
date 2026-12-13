@@ -49,6 +49,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         fun onClipText(s: String)
         fun onClipImage(f: File)
         fun onCombine(a: String, b: String)
+        fun onScan()
     }
 
     // ---------- warna (tema) ----------
@@ -62,7 +63,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     companion object {
         const val SHIFT = -1; const val DEL = -2; const val NUM = -3; const val ABC = -4
         const val EMOJI = -5; const val SPACE = -6; const val RET = -7; const val SYM = -8
-        const val GLOBE = -9; const val MIC = -10
+        const val GLOBE = -9; const val MIC = -10; const val SCAN = -11
         const val K_LETTER = 0; const val K_FUNC = 1; const val K_ICON = 2; const val K_PLAIN = 4; const val K_PAD = 5
         // ruang desain landscape (mengikuti gambar referensi 1868 x 405)
         const val LW = 1868f; const val LH = 405f
@@ -103,7 +104,14 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private var iconDy = 0f
     private var iconSz = 1f
     private var oneHand = 0 // 0 normal, 1 kiri, 2 kanan
-    private var leftEmoji = false
+    private var iconMode = 0 // 0 globe, 1 emoji, 2 keduanya
+    private var iconScan = true
+    private val leftEmoji get() = iconMode >= 1
+    private val pGlass = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+    private var edgeKey = ""
+    private var edgeShader: Shader? = null
+    private var clipSugFile: File? = null
+    private var clipSugBmp: Bitmap? = null
     private var langFlash = ""
     private var langFlashAt = 0L
     private val keysCache = HashMap<Int, List<Key>>()
@@ -166,6 +174,14 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private val addLight: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.ic_add_photo_light)
     private val addDark: Bitmap = BitmapFactory.decodeResource(resources, R.drawable.ic_add_photo_dark)
     private val pTint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val sfShift by lazy { Sf.get(context, "shift") }
+    private val sfShiftFill by lazy { Sf.get(context, "shiftfill") }
+    private val sfDelete by lazy { Sf.get(context, "delete") }
+    private val sfReturn by lazy { Sf.get(context, "return") }
+    private val sfGlobe by lazy { Sf.get(context, "globe") }
+    private val sfMic by lazy { Sf.get(context, "mic") }
+    private val sfSmile by lazy { Sf.get(context, "smile") }
+    private val sfScan by lazy { Sf.get(context, "scan") }
 
     // clipboard
     private var clipTab = 0 // 0 teks, 1 gambar, 2 prompt
@@ -246,23 +262,21 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     fun glassOn() = material
-    fun cornerPx(): Float = 22f * resources.displayMetrics.density
+    fun cornerPx(): Float = 26f * resources.displayMetrics.density
 
     /** Warna tema; bila material aktif, tombol dibuat pejal agar terpisah jelas dari latar. */
     private fun applyColors(isLight: Boolean) {
         applyTheme(isLight)
         glassNow = glassOn()
         if (!glassNow) return
-        if (!isLight) {
-            cKey = 0xFF636367.toInt(); cFunc = cKey; cFuncDown = 0xFF8A8A8F.toInt(); cPopup = 0xFF7C7C81.toInt()
-            cShadow = 0x40000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt(); cPill = 0xFF4A4A4E.toInt()
-        } else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
+        if (!isLight) { cShadow = 0x38000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt() }
+        else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
     }
 
     /** Warna material: tipis bila blur asli aktif, hampir pejal bila tidak (agar isi aplikasi tak tembus tajam). */
     private fun materialColor(): Int =
         if (light) (if (blurActive) 0xB8D6D8DE.toInt() else 0xFAD6D8DE.toInt())
-        else (if (blurActive) 0xA62A2A2C.toInt() else 0xFA2A2A2C.toInt())
+        else (if (blurActive) 0xB01C1C1E.toInt() else 0xFA1C1C1E.toInt())
 
     fun bgColor(): Int {
         if (!glassOn()) return cBg
@@ -270,12 +284,27 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
     fun isLight(): Boolean = light
 
-    /** Satu warna rata tanpa garis tepi atau kilau; blur dikerjakan sistem di belakang jendela keyboard. */
+    /** Material rata dengan tepi bergradasi halus (terang di atas, memudar ke bawah), keempat sudut membulat. */
     private fun drawBackground(c: Canvas) {
-        val r = cornerPx()
-        rf.set(0f, 0f, width.toFloat(), height + r + 1f)
-        pKey.color = if (glassNow) materialColor() else cBg
-        c.drawRoundRect(rf, r, r, pKey)
+        val r = cornerPx(); val w = width.toFloat(); val h = height.toFloat()
+        if (!glassNow) { rf.set(0f, 0f, w, h + r + 1f); pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
+        rf.set(0f, 0f, w, h)
+        pKey.color = materialColor(); c.drawRoundRect(rf, r, r, pKey)
+        val key = "$width,$height,$light"
+        if (key != edgeKey) {
+            edgeKey = key
+            edgeShader = LinearGradient(0f, 0f, 0f, h,
+                if (light) 0xCCFFFFFF.toInt() else 0x59FFFFFF, if (light) 0x40FFFFFF else 0x12FFFFFF, Shader.TileMode.CLAMP)
+        }
+        val d = resources.displayMetrics.density
+        val ws = floatArrayOf(1.2f, 3f, 7f); val al = intArrayOf(255, 80, 34)
+        pGlass.style = Paint.Style.STROKE; pGlass.shader = edgeShader
+        for (i in 0..2) {
+            val sw = ws[i] * d; pGlass.strokeWidth = sw; pGlass.alpha = al[i]
+            rf.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2)
+            c.drawRoundRect(rf, r - sw / 2, r - sw / 2, pGlass)
+        }
+        pGlass.shader = null; pGlass.alpha = 255
     }
 
     fun loadPrefs() {
@@ -295,11 +324,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val ndy = prefs.getInt("icon_y", 0).toFloat()
         val nsz = prefs.getInt("icon_sz", 100) / 100f
         oneHand = prefs.getInt("onehand", 0)
-        val nle = prefs.getInt("left_icon", 0) == 1
+        val nmode = prefs.getInt("left_icon", 0); val nscan = prefs.getBoolean("icon_scan", true)
         val nsd = (prefs.getInt("sug_h", 100) - 100) * 0.8f
         pTxt.typeface = Fonts.main(context)
-        if (nhf != userHf || ndy != iconDy || nsz != iconSz || nle != leftEmoji || nsd != sugDelta) {
-            userHf = nhf; hf = nhf * (if (land) 0.5f else 1f); iconDy = ndy; iconSz = nsz; leftEmoji = nle; sugDelta = nsd
+        if (nhf != userHf || ndy != iconDy || nsz != iconSz || nmode != iconMode || nscan != iconScan || nsd != sugDelta) {
+            userHf = nhf; hf = nhf * (if (land) 0.5f else 1f); iconDy = ndy; iconSz = nsz; iconMode = nmode; iconScan = nscan; sugDelta = nsd
             keysCache.clear()
             requestLayout()
         }
@@ -323,7 +352,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun syncGeometry() {
         val w = width
         if (land && w > 0) {
-            val wantWide = !searchMode && (page < 3 || page == 5)
+            val wantWide = !searchMode
             val panel = landPanelPx(w)
             wide = wantWide
             if (wide) {
@@ -388,6 +417,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         k += fn("\n", RET, 1362f, y4, 270f)
         val s = 90f * iconSz
         k += Key("emoji", EMOJI, 83f - s / 2, iconCy() - s / 2, s, s, K_ICON)
+        if (iconMode != 1) k += Key("globe", GLOBE, 191f - s / 2, iconCy() - s / 2, s, s, K_ICON)
+        if (iconScan) k += Key("scan", SCAN, 1679f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         k += Key("mic", MIC, 1785f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         return k
     }
@@ -425,11 +456,14 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun iconKeys(): List<Key> {
         val s = 90f * iconSz
-        return listOf(
-            if (leftEmoji) Key("emoji", EMOJI, 135f - s / 2, iconCy() - s / 2, s, s, K_ICON)
-            else Key("globe", GLOBE, 135f - s / 2, iconCy() - s / 2, s, s, K_ICON),
-            Key("mic", MIC, 945f - s / 2, iconCy() - s / 2, s, s, K_ICON)
-        )
+        val out = ArrayList<Key>()
+        fun add(label: String, code: Int, cx: Float) { out += Key(label, code, cx - s / 2, iconCy() - s / 2, s, s, K_ICON) }
+        val both = iconMode == 2
+        if (iconMode != 1) add("globe", GLOBE, if (both) 100f else 135f)
+        if (iconMode >= 1) add("emoji", EMOJI, if (both) 218f else 135f)
+        if (iconScan) add("scan", SCAN, 820f)
+        add("mic", MIC, 945f)
+        return out
     }
 
     private fun bottomRow(first: Key, second: Key): List<Key> =
@@ -448,7 +482,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val ck = langIdx * 16 + p + (if (wide) 8 else 0)
         keysCache[ck]?.let { return it }
         if (p == 5) return buildPad().also { keysCache[ck] = it }
-        if (wide) return buildWide(p).also { keysCache[ck] = it }
+        if (wide && p < 3) return buildWide(p).also { keysCache[ck] = it }
         val k = ArrayList<Key>()
         when (p) {
             0 -> {
@@ -490,8 +524,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
             else -> {
                 k += Key("ABC", ABC, 20f, iconCy() - 45f, 150f, 90f, K_PLAIN)
-                if (p == 3) k += Key("del", DEL, 937f, tabCy() - 42f, 123f, 84f, K_PLAIN)
-                k += iconKeys().filter { it.code == MIC }
+                if (p == 3) k += Key("del", DEL, if (wide) 1560f else 937f, tabCy() - 42f, 123f, 84f, K_PLAIN)
+                val ms = 90f * iconSz
+                k += Key("mic", MIC, (if (wide) 1785f else 945f) - ms / 2, iconCy() - ms / 2, ms, ms, K_ICON)
             }
         }
         keysCache[ck] = k
@@ -499,9 +534,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     // geometri panel emoji (mengikuti proporsi emoji iPhone asli)
-    private fun tabCy() = ky(687f)
-    private fun gridTop() = ky(144f)
-    private fun rowH() = 126f * hf
+    private fun tabCy() = if (wide) 338f * hf else ky(687f)
+    private fun gridTop() = if (wide) 88f * hf else ky(144f)
+    private fun rowH() = if (wide) 100f * hf else 126f * hf
     private val GX0 = 8f
 
     private fun keys() = build(page)
@@ -520,17 +555,17 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         tab == 1 -> genFiles.map { "@" + it.name } + repo.recents()
         else -> repo.byCat[EmojiRepo.CATS[tab - 2]] ?: emptyList()
     }
-    private fun gridRows() = if (isStickerTab()) 2 else 4
+    private fun gridRows() = if (isStickerTab()) (if (wide) 1 else 2) else (if (wide) 2 else 4)
     private fun cellH() = if (isStickerTab()) rowH() * 2 else rowH()
-    private fun cellW() = if (isStickerTab()) cellH() else 145f
+    private fun cellW() = if (isStickerTab()) cellH() else (if (wide) 118f else 145f)
     private fun itemCount(): Int = if (isStickerTab()) stickerFiles.size + 1 else gridItems().size
     private fun maxScroll(): Float {
         if (page == 4) {
             val cols = ceil(clipItems.size / clipRows().toFloat())
-            return max(0f, cols * (clipCardW() + 14f) * scale - DW * scale + 20f * scale)
+            return max(0f, cols * (clipCardW() + 14f) * scale - dw() * scale + 20f * scale)
         }
         val cols = ceil(itemCount() / gridRows().toFloat())
-        return max(0f, cols * cellW() * scale - DW * scale + 20f * scale)
+        return max(0f, cols * cellW() * scale - dw() * scale + 20f * scale)
     }
 
     fun reloadStickers() {
@@ -584,6 +619,23 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     fun release() { zoomer.hideNow(); sounds.release(); exec.shutdown() }
+
+    /** Saran tempel gambar (thumbnail gambar yang baru disalin), seperti saran paste di iOS. */
+    fun setClipSuggestion(f: File?) {
+        if (f == clipSugFile) return
+        clipSugFile = f; clipSugBmp = null
+        invalidate(0, 0, width, (sugBottom() * scale).toInt())
+        if (f == null) return
+        exec.execute {
+            val b = try {
+                val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(f.path, o)
+                var ss = 1; while (o.outWidth / ss > 256 && o.outHeight / ss > 256) ss *= 2
+                BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = ss })
+            } catch (_: Exception) { null }
+            post { if (clipSugFile == f) { clipSugBmp = b; invalidate(0, 0, width, (sugBottom() * scale).toInt()) } }
+        }
+    }
 
     fun setCombine(p: Pair<String, String>?) { combineBtn = p; invalidate(0, 0, width, (sugBottom() * scale).toInt()) }
 
@@ -705,23 +757,24 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun drawEmojiTop(c: Canvas) {
-        val h = 97f * searchScale * hf
-        val mid = ky(68.5f)
+        val h = (if (wide) 64f else 97f) * searchScale * hf
+        val mid = if (wide) 46f * hf else ky(68.5f)
         val top = mid - h / 2; val bot = mid + h / 2
+        val pr = if (wide) 1360f else 790f
+        val gl = pr + 20f; val gr = dw() - 20f
         if (combineMode) {
-            // pill pilihan: menampilkan dua emoji yang sudah dipilih
-            pKey.color = cPill; rf.set(20f, top, 790f, bot); c.drawRoundRect(rf, (bot - top) / 2, (bot - top) / 2, pKey)
+            pKey.color = cPill; rf.set(20f, top, pr, bot); c.drawRoundRect(rf, (bot - top) / 2, (bot - top) / 2, pKey)
             val cy = (top + bot) / 2
             pTxt.textAlign = Paint.Align.LEFT; pTxt.textSize = ts(38f); pTxt.color = cHint
-            c.drawText(if (combineSel.isEmpty()) Lang.tr("Pilih dua emoji…") else Lang.tr("Pilih satu lagi…"), 54f, cy + 13f, pTxt)
+            c.drawText(if (combineSel.isEmpty()) Lang.tr("Pilih dua emoji…") else Lang.tr("Pilih satu lagi…"), 54f, cy + 13f * tf, pTxt)
             pEmoji.textSize = ts(56f)
-            for (i in combineSel.indices) c.drawText(combineSel[i], 640f + i * 76f, cy + 21f, pEmoji)
+            for (i in combineSel.indices) c.drawText(combineSel[i], pr - 150f + i * 76f, cy + 21f * tf, pEmoji)
             pTxt.textAlign = Paint.Align.CENTER; pTxt.color = cFg
-            drawGenButton(c, top, bot, 810f, 1060f, Lang.tr("Batal"))
+            drawGenButton(c, top, bot, gl, gr, Lang.tr("Batal"))
         } else if (searchEnabled) {
-            drawPill(c, top, bot, 20f, 790f)
-            drawGenButton(c, top, bot, 810f, 1060f, Lang.tr("Gabung"))
-        } else drawGenButton(c, top, bot, 20f, 1060f, Lang.tr("Gabung emoji"))
+            drawPill(c, top, bot, 20f, pr)
+            drawGenButton(c, top, bot, gl, gr, Lang.tr("Gabung"))
+        } else drawGenButton(c, top, bot, 20f, gr, Lang.tr("Gabung emoji"))
     }
 
     private fun drawSearchTop(c: Canvas) {
@@ -735,10 +788,10 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun drawGrid(c: Canvas, s: Float) {
         val rows = gridRows(); val cw = cellW(); val ch = cellH(); val top = gridTop()
-        c.save(); c.clipRect(0f, top, DW, top + rows * ch)
+        c.save(); c.clipRect(0f, top, dw(), top + rows * ch)
         val off = scrollPx / s
         val first = max(0, ((off - GX0) / cw).toInt())
-        val last = ((off + DW) / cw).toInt() + 1
+        val last = ((off + dw()) / cw).toInt() + 1
         if (isStickerTab()) {
             for (col in first..last) for (r in 0 until rows) {
                 val idx = col * rows + r
@@ -758,7 +811,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
         } else {
             val items = gridItems()
-            pEmoji.textSize = ts(93f)
+            pEmoji.textSize = ts(if (wide) 100f else 93f)
             for (col in first..last) for (r in 0 until rows) {
                 val idx = col * rows + r
                 if (idx >= items.size) continue
@@ -767,11 +820,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 if (it0.startsWith("@")) {
                     val gb = thumb(File(GenStore.dir(context), it0.substring(1)))
                     if (gb != null) { rf.set(ccx - 50f, ccy - 50f, ccx + 50f, ccy + 50f); c.drawBitmap(gb, null, rf, pBmp) }
-                } else c.drawText(repo.shown(it0), ccx, ccy + 33f, pEmoji)
+                } else c.drawText(repo.shown(it0), ccx, ccy + pEmoji.textSize * 0.355f, pEmoji)
             }
             if (items.isEmpty()) {
                 pTxt.color = cHint; pTxt.textSize = ts(40f)
-                c.drawText(if (query.isNotEmpty()) Lang.tr("Tidak ada hasil") else if (tab == 1) Lang.tr("Belum ada emoji terbaru") else Lang.tr("Memuat emoji…"), 540f, top + 200f, pTxt)
+                c.drawText(if (query.isNotEmpty()) Lang.tr("Tidak ada hasil") else if (tab == 1) Lang.tr("Belum ada emoji terbaru") else Lang.tr("Memuat emoji…"), dw() / 2, top + rows * ch / 2, pTxt)
                 pTxt.color = cFg
             }
         }
@@ -781,9 +834,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun drawTabs(c: Canvas) {
         val cy = tabCy()
         for (i in 0..9) {
-            val cx = 69f + i * 82.5f
+            val cx = (if (wide) 330f else 69f) + i * (if (wide) 120f else 82.5f)
             val sel = query.isEmpty() && i == tab
-            if (sel) { pKey.color = cTabSel; c.drawCircle(cx, cy, 40f, pKey) }
+            if (sel) { pKey.color = cTabSel; c.drawCircle(cx, cy, if (wide) 34f else 40f, pKey) }
             // kanvas ikon jam 60px (penuh), ikon lain 120px (berpadding): disamakan ke ukuran iOS asli
             val half = (if (i == 1) 22f else 46.8f) * tf
             pTint.colorFilter = PorterDuffColorFilter(if (sel) cFg else cHint, PorterDuff.Mode.SRC_IN)
@@ -806,6 +859,23 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         }
         pStroke.color = cDiv; pStroke.strokeWidth = 2f
         val d1 = if (wide) 700f else 363f; val d2 = if (wide) 1166f else 716f
+        if (clipSugFile != null) {
+            val sz = 66f * tf.coerceAtLeast(0.7f)
+            val lbl = Lang.tr("Tempel gambar"); pTxt.textSize = ts(44f); pTxt.color = cFg; pTxt.isFakeBoldText = false
+            val tw = pTxt.measureText(lbl); val total = sz + 18f + tw; val x0 = mx - total / 2
+            c.drawLine(40f, cy - 35f * tf, 40f, cy + 35f * tf, pStroke)
+            c.drawLine(dw() - 40f, cy - 35f * tf, dw() - 40f, cy + 35f * tf, pStroke)
+            rf.set(x0, cy - sz / 2, x0 + sz, cy + sz / 2)
+            val b = clipSugBmp
+            if (b != null) {
+                c.save(); path.reset(); path.addRoundRect(rf, 12f, 12f, Path.Direction.CW); c.clipPath(path)
+                c.drawBitmap(b, null, rf, pBmp); c.restore()
+            } else { pKey.color = cPill; c.drawRoundRect(rf, 12f, 12f, pKey) }
+            pTxt.textAlign = Paint.Align.LEFT
+            c.drawText(lbl, x0 + sz + 18f, cy + 15f * tf, pTxt)
+            pTxt.textAlign = Paint.Align.CENTER
+            return
+        }
         c.drawLine(d1, cy - 35f * tf, d1, cy + 35f * tf, pStroke)
         c.drawLine(d2, cy - 35f * tf, d2, cy + 35f * tf, pStroke)
         pStroke.color = cFg; pStroke.strokeWidth = 5.5f
@@ -828,6 +898,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun drawSugText(c: Canvas, t: String, x: Float, cy: Float, i: Int, a: Int) {
         if (t.isEmpty() || a <= 0) return
+        val cp0 = t.codePointAt(0)
+        if (cp0 >= 0x1F000 || cp0 in 0x2600..0x27BF || cp0 in 0x2B50..0x2B55) {
+            pEmoji.textSize = ts(54f); pEmoji.alpha = a.coerceIn(0, 255)
+            c.drawText(t, x, cy + 19f * tf, pEmoji); pEmoji.alpha = 255
+            return
+        }
         pTxt.color = if (i == 1 && sugBold) cFg else cSug
         pTxt.alpha = a.coerceIn(0, 255)
         pTxt.isFakeBoldText = (i == 1 && sugBold)
@@ -842,6 +918,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (k.kind == K_PLAIN) {
             pTxt.color = if (pressed) cHint else cFg
             if (k.code == DEL) { pStroke.alpha = if (pressed) 120 else 255; c.save(); c.scale(tf, tf, cx, cy); drawDelete(c, cx, cy); c.restore(); pStroke.alpha = 255 }
+            else if (k.code == RET) drawSf(c, sfReturn, cx, cy, 56f * tf, if (pressed) cHint else cFg)
             else { pTxt.textSize = ts(46f); c.drawText(k.label, cx, cy + 16f * tf, pTxt) }
             pTxt.color = cFg
             return
@@ -909,60 +986,37 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         }
     }
 
+    private fun drawSf(c: Canvas, b: Bitmap, cx: Float, cy: Float, size: Float, color: Int, alpha: Int = 255) {
+        val r = size / max(b.width, b.height)
+        val hw = b.width * r / 2; val hh = b.height * r / 2
+        rf.set(cx - hw, cy - hh, cx + hw, cy + hh)
+        pTint.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN); pTint.alpha = alpha
+        c.drawBitmap(b, null, rf, pTint)
+        pTint.colorFilter = null; pTint.alpha = 255
+    }
+
     private fun drawIcon(c: Canvas, k: Key) {
         val cx = k.x + k.w / 2; val cy = k.y + k.h / 2
-        pBmp.alpha = if (down.indexOfValue(k) >= 0) 140 else 255
-        pBmp.colorFilter = when {
-            k.code == EMOJI -> null
-            k.code == MIC && micActive -> PorterDuffColorFilter(cBlueDown, PorterDuff.Mode.SRC_IN)
-            light -> PorterDuffColorFilter(cFg, PorterDuff.Mode.SRC_IN)
-            else -> null
+        val a = if (down.indexOfValue(k) >= 0) 140 else 255
+        val col = if (k.code == MIC && micActive) cBlueDown else cFg
+        when (k.code) {
+            EMOJI -> drawSf(c, sfSmile, cx, cy, 70f * iconSz * tf, col, a)
+            GLOBE -> drawSf(c, sfGlobe, cx, cy, 68f * iconSz * tf, col, a)
+            SCAN -> drawSf(c, sfScan, cx, cy, 66f * iconSz * tf, col, a)
+            else -> drawSf(c, sfMic, cx, cy, 80f * iconSz * tf, col, a)
         }
-        if (k.code == EMOJI) {
-            val h = 38f * iconSz * tf
-            rf.set(cx - h, cy - h, cx + h, cy + h); c.drawBitmap(if (light) kbEmojiBlack else kbEmojiWhite, null, rf, pBmp)
-        } else if (k.code == GLOBE) {
-            val h = 37f * iconSz * tf
-            rf.set(cx - h, cy - h, cx + h, cy + h); c.drawBitmap(globe, null, rf, pBmp)
-        } else {
-            val hw = 24f * iconSz * tf; val hh = 40f * iconSz * tf
-            rf.set(cx - hw, cy - hh, cx + hw, cy + hh); c.drawBitmap(mic, null, rf, pBmp)
-        }
-        pBmp.colorFilter = null
     }
 
     private fun drawShift(c: Canvas, cx: Float, cy: Float) {
-        path.reset()
-        path.moveTo(cx, cy - 30f); path.lineTo(cx + 33f, cy + 3f); path.lineTo(cx + 16f, cy + 3f)
-        path.lineTo(cx + 16f, cy + 27f); path.lineTo(cx - 16f, cy + 27f); path.lineTo(cx - 16f, cy + 3f)
-        path.lineTo(cx - 33f, cy + 3f); path.close()
-        if (shift != 0) c.drawPath(path, pFill)
-        c.drawPath(path, pStroke)
-        if (shift == 2) c.drawLine(cx - 16f, cy + 38f, cx + 16f, cy + 38f, pStroke)
+        drawSf(c, if (shift != 0) sfShiftFill else sfShift, cx, cy - (if (shift == 2) 4f else 0f), 62f, cFg)
+        if (shift == 2) c.drawLine(cx - 18f, cy + 38f, cx + 18f, cy + 38f, pStroke)
     }
 
-    private fun drawDelete(c: Canvas, cx: Float, cy: Float) {
-        path.reset()
-        path.moveTo(cx - 40f, cy); path.lineTo(cx - 18f, cy - 28f); path.lineTo(cx + 36f, cy - 28f)
-        path.lineTo(cx + 36f, cy + 28f); path.lineTo(cx - 18f, cy + 28f); path.close()
-        c.drawPath(path, pStroke)
-        c.drawLine(cx - 2f, cy - 11f, cx + 20f, cy + 11f, pStroke)
-        c.drawLine(cx + 20f, cy - 11f, cx - 2f, cy + 11f, pStroke)
-    }
+    private fun drawDelete(c: Canvas, cx: Float, cy: Float) { drawSf(c, sfDelete, cx, cy, 74f, pStroke.color, pStroke.alpha) }
 
-    private fun drawArrow(c: Canvas, cx: Float, cy: Float) {
-        pStroke.color = Color.WHITE
-        c.drawLine(cx - 30f, cy, cx + 30f, cy, pStroke)
-        c.drawLine(cx + 30f, cy, cx + 10f, cy - 20f, pStroke)
-        c.drawLine(cx + 30f, cy, cx + 10f, cy + 20f, pStroke)
-        pStroke.color = cFg
-    }
+    private fun drawArrow(c: Canvas, cx: Float, cy: Float) { drawSf(c, sfReturn, cx, cy, 62f, Color.WHITE) }
 
-    private fun drawSmiley(c: Canvas, cx: Float, cy: Float) {
-        rf.set(cx - 36f, cy - 36f, cx + 36f, cy + 36f)
-        pBmp.alpha = 255; pBmp.colorFilter = null
-        c.drawBitmap(if (light) kbEmojiBlack else kbEmojiWhite, null, rf, pBmp)
-    }
+    private fun drawSmiley(c: Canvas, cx: Float, cy: Float) { drawSf(c, sfSmile, cx, cy, 66f, cFg) }
 
     private fun drawPopup(c: Canvas, k: Key) {
         val bw = k.w * 1.5f; val bh = k.h * 1.25f
@@ -1186,7 +1240,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             val cx = GX0 + col * cellW() - scrollPx / scale + cellW() / 2
             val cellTop = gridTop() + row * cellH()
             val sw = 6 * 88f + 24f; val sh = 116f
-            val left = (cx - sw / 2).coerceIn(12f, DW - 12f - sw)
+            val left = (cx - sw / 2).coerceIn(12f, dw() - 12f - sw)
             toneAbove = cellTop - sh - 8f >= 4f
             val top = if (toneAbove) cellTop - sh - 8f else cellTop + cellH() + 8f
             toneRect.set(left, top, left + sw, top + sh)
@@ -1439,9 +1493,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                     val x = e.getX(idx); val y = e.getY(idx)
                     val gTop = gridTop() * s; val gBot = (gridTop() + gridRows() * cellH()) * s
-                    if (y < gTop && y < ky(165f) * s) {
+                    if (y < gTop && y < sugBottom() * s) {
                         val xd = x / s
-                        val btnL = if (searchEnabled || combineMode) 810f else 20f
+                        val btnL = if (searchEnabled || combineMode) (if (wide) 1380f else 810f) else 20f
                         if (xd >= btnL) { tap(); combineMode = !combineMode; combineSel.clear(); invalidate() }
                         else if (searchEnabled && !combineMode) { tap(); enterSearch() }
                         return true
@@ -1453,9 +1507,10 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                         handler.postDelayed(gridLong, 650)
                         return true
                     }
-                    if (abs(y - tabCy() * s) < 46f * s && x < 935f * s) {
-                        val i = ((x / s - 28f) / 82.5f).toInt()
-                        if (i in TAB_ICONS.indices && x / s >= 28f) { tap(); selectTab(i) }
+                    val tx0 = if (wide) 270f else 28f; val tp = if (wide) 120f else 82.5f
+                    if (abs(y - tabCy() * s) < 46f * s && x < (if (wide) 1500f else 935f) * s) {
+                        val i = ((x / s - tx0) / tp).toInt()
+                        if (i in TAB_ICONS.indices && x / s >= tx0) { tap(); selectTab(i) }
                         return true
                     }
                 }
@@ -1501,6 +1556,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                     } else if (combineBtn != null) {
                         tap(); combineBtn?.let { l.onCombine(it.first, it.second) }
                     } else {
+                        val csf = clipSugFile
+                        if (csf != null) { tap(); l.onClipImage(csf); setClipSuggestion(null); return true }
                         val slot = (if (wide) ((x / s - 234f) / 466f).toInt() else (x / (DW * s / 3f)).toInt()).coerceIn(0, 2)
                         if (sug[slot].isNotEmpty()) { tap(); l.onSuggestion(slot) }
                     }
@@ -1568,11 +1625,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         invalidate()
     }
 
-    private fun clipTop() = ky(128f)
-    private fun clipBottom() = ky(780f)
-    private fun clipRows() = if (clipTab == 2) 2 else 3
+    private fun clipTop() = if (wide) 84f * hf else ky(128f)
+    private fun clipBottom() = if (wide) 302f * hf else ky(780f)
+    private fun clipSw() = if (wide) 230f else 1040f / 3
+    private fun clipRows() = if (wide) (if (clipTab == 2) 1 else 2) else (if (clipTab == 2) 2 else 3)
     private fun clipCardH(): Float { val r = clipRows(); return (clipBottom() - clipTop() - (r - 1) * 12f) / r }
-    private fun clipCardW(): Float = when (clipTab) { 0 -> 340f; 1 -> clipCardH(); else -> 520f }
+    private fun clipCardW(): Float = when (clipTab) { 0 -> if (wide) 420f else 340f; 1 -> clipCardH(); else -> if (wide) 760f else 520f }
 
     private fun clipThumb(it: ClipStore.Item): Bitmap? {
         val f = ClipStore.imageFile(context, it); val key = f.path
@@ -1636,25 +1694,25 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun drawClipPage(c: Canvas, s: Float) {
-        val top = ky(30f); val h = 70f * hf; val sw = 1040f / 3
-        pKey.color = cPill; rf.set(20f, top, 1060f, top + h); c.drawRoundRect(rf, h / 2, h / 2, pKey)
+        val top = if (wide) 10f * hf else ky(30f); val h = (if (wide) 60f else 70f) * hf; val sw = clipSw()
+        pKey.color = cPill; rf.set(20f, top, 20f + 3 * sw, top + h); c.drawRoundRect(rf, h / 2, h / 2, pKey)
         pKey.color = if (light) 0xFFFFFFFF.toInt() else cMenuSel
         rf.set(20f + clipTab * sw + 5f, top + 5f, 20f + (clipTab + 1) * sw - 5f, top + h - 5f)
         c.drawRoundRect(rf, (h - 10f) / 2, (h - 10f) / 2, pKey)
         val labels = arrayOf(Lang.tr("Teks"), Lang.tr("Gambar"), Lang.tr("Prompt"))
         pTxt.textSize = ts(38f)
-        for (i in 0..2) { pTxt.color = if (i == clipTab) cFg else cHint; c.drawText(labels[i], 20f + i * sw + sw / 2, top + h / 2 + 13f, pTxt) }
+        for (i in 0..2) { pTxt.color = if (i == clipTab) cFg else cHint; c.drawText(labels[i], 20f + i * sw + sw / 2, top + h / 2 + 13f * tf, pTxt) }
         pTxt.color = cFg
 
         val rows = clipRows(); val cw = clipCardW(); val ch = clipCardH(); val tp0 = clipTop()
-        c.save(); c.clipRect(0f, tp0 - 4f, DW, clipBottom() + 6f)
+        c.save(); c.clipRect(0f, tp0 - 4f, dw(), clipBottom() + 6f)
         val off = scrollPx / s
         if (clipItems.isEmpty()) {
             pTxt.color = cHint; pTxt.textSize = ts(38f)
             val msg = when (clipTab) { 0 -> Lang.tr("Belum ada teks yang disalin"); 1 -> Lang.tr("Belum ada gambar yang disalin"); else -> Lang.tr("Belum ada teks panjang yang disalin") }
-            c.drawText(msg, 540f, tp0 + 250f, pTxt); pTxt.color = cFg
+            c.drawText(msg, dw() / 2, tp0 + (clipBottom() - tp0) / 2, pTxt); pTxt.color = cFg
         }
-        val first = max(0, ((off - 20f) / (cw + 14f)).toInt()); val last = ((off + DW) / (cw + 14f)).toInt() + 1
+        val first = max(0, ((off - 20f) / (cw + 14f)).toInt()); val last = ((off + dw()) / (cw + 14f)).toInt() + 1
         for (col in first..last) for (r in 0 until rows) {
             val idx = col * rows + r
             if (idx >= clipItems.size) continue
@@ -1692,7 +1750,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = e.getX(idx); val y = e.getY(idx)
                 if (y < (clipTop() - 6f) * s) {
-                    val i = ((x / s - 20f) / (1040f / 3)).toInt().coerceIn(0, 2)
+                    val i = ((x / s - 20f) / clipSw()).toInt().coerceIn(0, 2)
                     tap(); clipTab = i; scrollPx = 0f; scroller.forceFinished(true); reloadClip(); return true
                 }
                 if (y >= clipTop() * s && y <= clipBottom() * s && clipId < 0) {
@@ -1772,9 +1830,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         }
         val block = cardH + 24f + 208f
         val top = max(24f, (hd - block) / 2 - 10f)
-        pvCard.set(540f - cardW / 2, top, 540f + cardW / 2, top + cardH)
-        pvPin.set(540f - 230f, pvCard.bottom + 24f, 540f + 230f, pvCard.bottom + 24f + 104f)
-        pvDel.set(540f - 230f, pvPin.bottom, 540f + 230f, pvPin.bottom + 104f)
+        pvCard.set(dw() / 2 - cardW / 2, top, dw() / 2 + cardW / 2, top + cardH)
+        pvPin.set(dw() / 2 - 230f, pvCard.bottom + 24f, dw() / 2 + 230f, pvCard.bottom + 24f + 104f)
+        pvDel.set(dw() / 2 - 230f, pvPin.bottom, dw() / 2 + 230f, pvPin.bottom + 104f)
         prevItem = it; prevT0 = SystemClock.uptimeMillis()
         invalidate()
     }
@@ -1789,14 +1847,14 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val hd = height / scale
         val t0 = ((SystemClock.uptimeMillis() - prevT0) / 190f).coerceIn(0f, 1f)
         val e = t0 * t0 * (3f - 2f * t0)
-        blurBmp?.let { b -> rf.set(0f, 0f, DW, hd); pBmp.alpha = (255 * e).toInt(); c.drawBitmap(b, null, rf, pBmp); pBmp.alpha = 255 }
+        blurBmp?.let { b -> rf.set(0f, 0f, dw(), hd); pBmp.alpha = (255 * e).toInt(); c.drawBitmap(b, null, rf, pBmp); pBmp.alpha = 255 }
         pKey.color = if (light) Color.argb((110 * e).toInt(), 255, 255, 255) else Color.argb((150 * e).toInt(), 0, 0, 0)
-        c.drawRect(0f, 0f, DW, hd, pKey)
+        c.drawRect(0f, 0f, dw(), hd, pKey)
 
         val midY = (pvCard.top + pvDel.bottom) / 2
-        c.saveLayerAlpha(0f, 0f, DW, hd, (255 * e).toInt())
+        c.saveLayerAlpha(0f, 0f, dw(), hd, (255 * e).toInt())
         val sc = 0.92f + 0.08f * e
-        c.scale(sc, sc, 540f, midY)
+        c.scale(sc, sc, dw() / 2, midY)
         // kartu isi
         if (cShadow != 0) { pKey.color = 0x40000000; rf.set(pvCard.left, pvCard.top + 6f, pvCard.right, pvCard.bottom + 6f); c.drawRoundRect(rf, 44f, 44f, pKey) }
         pKey.color = cMenuBg; c.drawRoundRect(pvCard, 44f, 44f, pKey)
@@ -1903,6 +1961,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             RET -> if (searchMode) { searchMode = false; page = 3; scrollPx = 0f; invalidate() } else l.onReturn()
             GLOBE -> setLanguage(Langs.next(context, langIdx))
             MIC -> l.onMic()
+            SCAN -> l.onScan()
             else -> {
                 val t = if (page == 0 && shift == 0) k.label.lowercase() else k.label
                 if (searchMode) { query += t.lowercase(); invalidate() } else l.onText(t)

@@ -186,29 +186,29 @@ class OnboardingActivity : Activity() {
                 handler.postDelayed(cycle, 1900)
             }
             1 -> {
-                header(box, if (enabled()) "✓" else "⌨", "Aktifkan Keyboard", "Buka pengaturan, lalu nyalakan KeyOS.")
+                header(box, if (enabled()) "✓" else "keyboard", "Aktifkan Keyboard", "Buka pengaturan, lalu nyalakan KeyOS.")
                 status(box, enabled(), "KeyOS sudah aktif", "KeyOS belum aktif")
             }
             2 -> {
-                header(box, if (selected()) "✓" else "⇄", "Pilih KeyOS", "Jadikan KeyOS sebagai keyboard utama.")
+                header(box, if (selected()) "✓" else "globe", "Pilih KeyOS", "Jadikan KeyOS sebagai keyboard utama.")
                 status(box, selected(), "KeyOS sudah dipilih", "KeyOS belum dipilih")
             }
             3 -> {
-                header(box, if (micOk()) "✓" else "●", "Dikte Suara", "Mikrofon hanya dipakai saat kamu mengetuk tombol mikrofon.")
+                header(box, if (micOk()) "✓" else "mic", "Dikte Suara", "Mikrofon hanya dipakai saat kamu mengetuk tombol mikrofon.")
                 status(box, micOk(), "Mikrofon diizinkan", "Mikrofon belum diizinkan")
             }
             4 -> {
-                header(box, "Aa", "Huruf Awal", "Pilih huruf yang muncul duluan.")
+                header(box, "textformat", "Huruf Awal", "Pilih huruf yang muncul duluan.")
                 choices(box, "cap_mode", 0, listOf(
                     "Otomatis" to "Mengikuti aplikasi", "Kapital dulu" to "Halo, apa kabar?", "Kecil dulu" to "halo, apa kabar?"))
             }
             5 -> {
-                header(box, "◐", "Tampilan", "Bisa diubah lagi di pengaturan.")
+                header(box, "half", "Tampilan", "Bisa diubah lagi di pengaturan.")
                 section(box, "Tema")
                 choices(box, "theme", 0, listOf("Gelap" to "", "Terang" to "", "Ikut sistem" to ""))
             }
             6 -> {
-                header(box, "✎", "Coba Keyboard", "Ketuk kolom di bawah.")
+                header(box, "keyboard", "Coba Keyboard", "Ketuk kolom di bawah.")
                 field(box, "Ketik di sini…", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES)
                 field(box, "Angka", InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL)
             }
@@ -253,7 +253,10 @@ class OnboardingActivity : Activity() {
     }
 
     private fun header(box: LinearLayout, glyph: String, title: String, sub: String) {
-        val badge = TextView(this).apply { text = glyph; textSize = 32f; setTextColor(pal.accent); gravity = Gravity.CENTER; background = glass() }
+        val badge: View = if (glyph.length > 1 && glyph[0].isLowerCase()) ImageView(this).apply {
+            setImageBitmap(Sf.get(context, glyph)); setColorFilter(pal.accent); background = glass()
+            val p = dp(22f).toInt(); setPadding(p, p, p, p)
+        } else TextView(this).apply { text = glyph; textSize = 32f; setTextColor(pal.accent); gravity = Gravity.CENTER; background = glass() }
         box.addView(badge, LinearLayout.LayoutParams(dp(84f).toInt(), dp(84f).toInt()))
         text(box, Lang.tr(title), 28f, pal.text, 20f).typeface = Fonts.heavy(this)
         text(box, Lang.tr(sub), 16f, pal.sub, 8f)

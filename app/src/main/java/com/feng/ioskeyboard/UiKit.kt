@@ -258,9 +258,9 @@ class Screen(private val act: Activity, val pal: Palette) {
     /** Baris kategori: ikon kotak berwarna, judul, keterangan, panah. */
     fun categoryRow(glyph: String, tint: Int, t: String, sub: String, action: () -> Unit): View {
         val r = rowBase()
-        val ic = TextView(ctx).apply {
-            text = glyph; setTextColor(Color.WHITE); textSize = 15f; gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD; includeFontPadding = false
+        val ic = android.widget.ImageView(ctx).apply {
+            setImageBitmap(Sf.get(ctx, glyph)); setColorFilter(Color.WHITE); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            val p = ctx.dp(7f).toInt(); setPadding(p, p, p, p)
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(lighten(tint), tint)).apply { cornerRadius = ctx.dp(8f) }
         }
         r.addView(ic, LinearLayout.LayoutParams(ctx.dp(32f).toInt(), ctx.dp(32f).toInt()).apply { rightMargin = ctx.dp(14f).toInt() })

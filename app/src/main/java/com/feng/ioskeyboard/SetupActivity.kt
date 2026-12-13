@@ -56,24 +56,24 @@ class SetupActivity : Activity() {
         val showHeader = pf.getInt("name_show", 0).let { it == 2 || it == 3 }
         ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"))
         ui.section(Lang.tr("Coba"))
-        ui.card(ui.categoryRow("⌨", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") })
+        ui.card(ui.categoryRow("keyboard", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") })
         ui.section(Lang.tr("Keyboard"))
         ui.card(
-            ui.categoryRow("◐", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar")) { open("look") },
-            ui.categoryRow("▦", 0xFF8E8E93.toInt(), Lang.tr("Tata letak"), Lang.tr("Ukuran dan posisi")) { open("layout") },
-            ui.categoryRow("Aa", 0xFF34C759.toInt(), Lang.tr("Pengetikan"), Lang.tr("Huruf awal, koreksi, suara, getar")) { open("typing") },
-            ui.categoryRow("A", 0xFF32ADE6.toInt(), Lang.tr("Bahasa"), Lang.tr("Bahasa ketikan dan aplikasi")) { open("lang") }
+            ui.categoryRow("half", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar")) { open("look") },
+            ui.categoryRow("grid", 0xFF8E8E93.toInt(), Lang.tr("Tata letak"), Lang.tr("Ukuran dan posisi")) { open("layout") },
+            ui.categoryRow("textformat", 0xFF34C759.toInt(), Lang.tr("Pengetikan"), Lang.tr("Huruf awal, koreksi, suara, getar")) { open("typing") },
+            ui.categoryRow("globe", 0xFF32ADE6.toInt(), Lang.tr("Bahasa"), Lang.tr("Bahasa ketikan dan aplikasi")) { open("lang") }
         )
         ui.section(Lang.tr("Konten"))
         ui.card(
-            ui.categoryRow("☺", 0xFFFF9500.toInt(), Lang.tr("Emoji & Stiker"), Lang.tr("Pencarian, stiker, emoji buatan")) { open("emoji") },
-            ui.categoryRow("❐", 0xFFAF52DE.toInt(), "Clipboard", Lang.tr("Riwayat salinan")) { open("clip") }
+            ui.categoryRow("smile", 0xFFFF9500.toInt(), Lang.tr("Emoji & Stiker"), Lang.tr("Pencarian, stiker, emoji buatan")) { open("emoji") },
+            ui.categoryRow("clip", 0xFFAF52DE.toInt(), "Clipboard", Lang.tr("Riwayat salinan")) { open("clip") }
         )
         ui.section(Lang.tr("Lainnya"))
         ui.card(
-            ui.categoryRow("☻", 0xFF5AC8FA.toInt(), Lang.tr("Profil"), Lang.tr("Nama di spasi dan header")) { open("profile") },
-            ui.categoryRow("↻", 0xFF636366.toInt(), Lang.tr("Jalankan setup lagi"), Lang.tr("Panduan awal")) { startActivity(Intent(this, OnboardingActivity::class.java)) },
-            ui.categoryRow("♥", 0xFFFF2D55.toInt(), Lang.tr("Dukungan"), SupportConfig.LABEL) { openSupport() }
+            ui.categoryRow("profile", 0xFF5AC8FA.toInt(), Lang.tr("Profil"), Lang.tr("Nama di spasi dan header")) { open("profile") },
+            ui.categoryRow("redo", 0xFF636366.toInt(), Lang.tr("Jalankan setup lagi"), Lang.tr("Panduan awal")) { startActivity(Intent(this, OnboardingActivity::class.java)) },
+            ui.categoryRow("heart", 0xFFFF2D55.toInt(), Lang.tr("Dukungan"), SupportConfig.LABEL) { openSupport() }
         )
     }
 
@@ -106,8 +106,8 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
-            "Menyembunyikan panah turun dan tombol ganti keyboard. Sebagian HP menolak. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
-            else "HP ini di bawah Android 15, jadi bar bawah milik sistem tidak bisa disembunyikan oleh keyboard."))
+            "Menyembunyikan panah turun dan tombol ganti keyboard (cara resmi Android 15+ dan cara tambahan). Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
+            else "Di bawah Android 15 keyboard menyembunyikan ikon bar itu dengan cara tidak resmi; bisa gagal di sebagian HP. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."))
     }
 
     private fun layoutPage(ui: Screen, pf: SharedPreferences) {
@@ -120,7 +120,8 @@ class SetupActivity : Activity() {
         )
         ui.section(Lang.tr("Ikon bawah"))
         ui.card(
-            ui.segmentRow(Lang.tr("Ikon kiri bawah"), arrayOf("Globe", "Emoji"), pf.getInt("left_icon", 0)) { pf.edit().putInt("left_icon", it).apply() },
+            ui.segmentRow(Lang.tr("Ikon kiri bawah"), arrayOf("Globe", "Emoji", Lang.tr("Keduanya")), pf.getInt("left_icon", 0)) { pf.edit().putInt("left_icon", it).apply() },
+            ui.switchRow(Lang.tr("Ikon pindai teks"), pf, "icon_scan"),
             ui.sliderRow(Lang.tr("Posisi ikon globe & mic"), pf, "icon_y", -60, 60, 0),
             ui.sliderRow(Lang.tr("Ukuran ikon globe & mic"), pf, "icon_sz", 60, 140, 100, "%")
         )
