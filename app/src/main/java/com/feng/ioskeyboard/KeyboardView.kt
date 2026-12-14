@@ -1454,11 +1454,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                         zoomer.update(this, shown, null, repo.face, sx, sy)
                     } else zoomer.update(this, toneVars.getOrNull(toneHover) ?: repo.shown(toneBase!!), null, repo.face, sx, sy)
                 } else {
-                    val i = cellAt(e.getX(pi), e.getY(pi)); val items = gridItems()
-                    if (i in items.indices && items[i] != zoomItem) {
-                        zoomItem = items[i]
-                        val (t, b) = zoomContent(items[i]); zoomer.update(this, t, b, repo.face, sx, sy)
-                    } else zoomItem?.let { cur -> val (t, b) = zoomContent(cur); zoomer.update(this, t, b, repo.face, sx, sy) }
+                    // emoji yang dipilih tetap, walau jari bergeser; popup hanya mengikuti jari
+                    zoomItem?.let { cur -> val (t, b) = zoomContent(cur); zoomer.update(this, t, b, repo.face, sx, sy) }
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> { if (e.getPointerId(e.actionIndex) == zoomPid) { commitTone(); endZoom() } else zoomD0 = 0f }

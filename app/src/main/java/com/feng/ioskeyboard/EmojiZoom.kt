@@ -37,7 +37,7 @@ class EmojiZoom(private val ctx: Context) {
     private var pw: PopupWindow? = null
     private var zv: ZoomView? = null
     private var fade: ValueAnimator? = null
-    private val base = (ctx.resources.displayMetrics.widthPixels * 0.34f).toInt()
+    private val base = (ctx.resources.displayMetrics.widthPixels * 0.2f).toInt()
     var zoom = 1f
         private set
 
