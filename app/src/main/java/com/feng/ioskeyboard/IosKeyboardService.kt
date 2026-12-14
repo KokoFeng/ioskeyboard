@@ -256,7 +256,16 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     private fun applyImeBar() {
         if (!::kv.isInitialized) return
         val hide = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("hide_ime_bar", true)
-        kv.barHidden = hide && Build.VERSION.SDK_INT >= 35
+        kv.barHidden = hide
+        // jangan sisakan ruang untuk bar navigasi IME: jendela keyboard berhenti tepat di bawah isi keyboard
+        if (Build.VERSION.SDK_INT >= 30) try {
+            val w = window?.window
+            if (w != null) {
+                val lp = w.attributes
+                val want = if (hide) 0 else WindowInsets.Type.navigationBars()
+                if (lp.fitInsetsTypes != want) { lp.fitInsetsTypes = want; w.attributes = lp }
+            }
+        } catch (_: Exception) {}
         if (Build.VERSION.SDK_INT >= 35) try {
             val c = window?.window?.insetsController
             if (c != null) { if (hide) c.hide(WindowInsets.Type.captionBar()) else c.show(WindowInsets.Type.captionBar()) }

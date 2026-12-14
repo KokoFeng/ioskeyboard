@@ -263,7 +263,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     fun glassOn() = material
-    fun cornerPx(): Float = 26f * resources.displayMetrics.density
+    fun cornerPx(): Float = 24f * resources.displayMetrics.density
 
     /** Warna tema; bila material aktif, tombol dibuat pejal agar terpisah jelas dari latar. */
     private fun applyColors(isLight: Boolean) {
@@ -287,9 +287,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     fun isLight(): Boolean = light
 
     /**
-     * Material translucent: hanya sudut atas membulat. Pinggir dan atas diberi gradasi buram yang halus
-     * (tanpa garis tegas); bagian bawah memudar menjadi warna pejal yang sama dengan bar sistem di bawahnya,
-     * jadi tidak ada batas.
+     * Material translucent: sudut atas membulat, satu garis tepi sangat tipis (terang di atas, memudar ke bawah).
+     * Bagian bawah memudar menjadi warna pejal yang sama.
      */
     private fun drawBackground(c: Canvas) {
         val r = cornerPx(); val w = width.toFloat(); val h = height.toFloat()
@@ -301,21 +300,16 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (key != edgeKey) {
             edgeKey = key
             val rgb = materialRgb() and 0x00FFFFFF
-            edgeShader = LinearGradient(0f, 0f, 0f, h,
-                if (light) 0xA0FFFFFF.toInt() else 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-            bottomShader = LinearGradient(0f, h - 34f * d, 0f, h, rgb, rgb or (0xFF shl 24), Shader.TileMode.CLAMP)
+            edgeShader = LinearGradient(0f, 0f, 0f, h * 0.7f,
+                if (light) 0x90FFFFFF.toInt() else 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            bottomShader = LinearGradient(0f, h - 24f * d, 0f, h, rgb, rgb or (0xFF shl 24), Shader.TileMode.CLAMP)
         }
-        // pinggir: beberapa garis tebal berlapis dengan alpha kecil = gradasi lembut, memudar ke bawah
-        val ws = floatArrayOf(3f, 6f, 10f, 15f); val al = intArrayOf(120, 70, 40, 22)
-        pGlass.style = Paint.Style.STROKE; pGlass.shader = edgeShader
-        for (i in ws.indices) {
-            val sw = ws[i] * d; pGlass.strokeWidth = sw; pGlass.alpha = al[i]
-            rf.set(sw / 2, sw / 2, w - sw / 2, h + r * 3f)
-            c.drawRoundRect(rf, r - sw / 2, r - sw / 2, pGlass)
-        }
-        pGlass.shader = null; pGlass.alpha = 255; pGlass.style = Paint.Style.FILL
-        pGlass.shader = bottomShader
-        c.drawRect(0f, h - 34f * d, w, h, pGlass)
+        val sw = 1f * d
+        pGlass.style = Paint.Style.STROKE; pGlass.shader = edgeShader; pGlass.strokeWidth = sw; pGlass.alpha = 255
+        rf.set(sw / 2, sw / 2, w - sw / 2, h + r * 3f)
+        c.drawRoundRect(rf, r - sw / 2, r - sw / 2, pGlass)
+        pGlass.style = Paint.Style.FILL; pGlass.shader = bottomShader
+        c.drawRect(0f, h - 24f * d, w, h, pGlass)
         pGlass.shader = null
     }
 
@@ -623,7 +617,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         @Suppress("DEPRECATION")
         val b = i.systemWindowInsetBottom
         // bila bar sistem disembunyikan, sisakan jarak kecil untuk gestur
-        val pad = if (barHidden) maxOf(b, (8f * resources.displayMetrics.density).toInt()) else b
+        val pad = if (barHidden) (8f * resources.displayMetrics.density).toInt() else b
         if (pad != bottomInset) { bottomInset = pad; requestLayout() }
         return i
     }

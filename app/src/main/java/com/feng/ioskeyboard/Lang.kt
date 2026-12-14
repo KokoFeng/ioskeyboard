@@ -25,6 +25,8 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Removes the bottom bar space (down arrow and keyboard switch button) from the keyboard window. Close the keyboard with the back gesture; switch keyboards from the globe menu.",
+        "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Di HP yang bar-nya digambar sistem, ini mungkin tidak berpengaruh. Tutup keyboard dengan gestur kembali." to "Removes the bottom bar space (down arrow and keyboard switch button) from the keyboard window. On phones where the system draws that bar this may have no effect. Close the keyboard with the back gesture.",
         "Pindai teks" to "Scan text",
         "Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif." to "Can only hide the bottom bar when the keyboard draws it (Android 15+). The system's own bar can't be hidden without root. The keyboard switch button there usually shows only when more than one keyboard is enabled.",
         "Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif." to "Below Android 15 that bottom bar is drawn by the system, so it can't be hidden without root. The keyboard switch button there usually shows only when more than one keyboard is enabled.",

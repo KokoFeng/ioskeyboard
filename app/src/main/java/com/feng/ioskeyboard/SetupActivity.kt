@@ -106,8 +106,8 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
-            "Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."
-            else "Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."))
+            "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
+            else "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Di HP yang bar-nya digambar sistem, ini mungkin tidak berpengaruh. Tutup keyboard dengan gestur kembali."))
     }
 
     private fun layoutPage(ui: Screen, pf: SharedPreferences) {
