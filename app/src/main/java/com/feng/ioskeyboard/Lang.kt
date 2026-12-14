@@ -25,6 +25,13 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Pindai teks layar penuh" to "Scan text full screen",
+        "Emoji sudah tersemat" to "Emoji already pinned",
+        "Emoji disematkan di baris bawah" to "Emoji pinned to the bottom row",
+        "Sematan emoji dilepas" to "Emoji unpinned",
+        "Lepas untuk menyematkan" to "Release to pin",
+        "Seret ke sini untuk menyematkan" to "Drag here to pin",
+        "Sematkan emoji: tekan-tahan emoji di panel emoji, seret ke baris bawah lalu lepas. Tekan-tahan emoji tersemat untuk melepas." to "Pin an emoji: long-press it in the emoji panel, drag it to the bottom row and release. Long-press a pinned emoji to unpin.",
         "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe." to "Removes the bottom bar space (down arrow and keyboard switch button) from the keyboard window. Close the keyboard with the back gesture; switch keyboards from the globe menu.",
         "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Di HP yang bar-nya digambar sistem, ini mungkin tidak berpengaruh. Tutup keyboard dengan gestur kembali." to "Removes the bottom bar space (down arrow and keyboard switch button) from the keyboard window. On phones where the system draws that bar this may have no effect. Close the keyboard with the back gesture.",
         "Pindai teks" to "Scan text",

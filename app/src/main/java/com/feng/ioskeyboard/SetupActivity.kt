@@ -106,8 +106,8 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
-            "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Tutup keyboard dengan gestur kembali; ganti keyboard lewat menu globe."
-            else "Menghapus ruang bar bawah (panah turun dan tombol ganti keyboard) dari jendela keyboard. Di HP yang bar-nya digambar sistem, ini mungkin tidak berpengaruh. Tutup keyboard dengan gestur kembali."))
+            "Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."
+            else "Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif."))
     }
 
     private fun layoutPage(ui: Screen, pf: SharedPreferences) {
@@ -133,7 +133,7 @@ class SetupActivity : Activity() {
         ui.card(ui.segmentRow(Lang.tr("Huruf awal"), arrayOf(Lang.tr("Otomatis"), Lang.tr("Kapital"), Lang.tr("Kecil")), pf.getInt("cap_mode", 0)) { pf.edit().putInt("cap_mode", it).apply() })
         ui.footer(Lang.tr("Otomatis mengikuti aplikasi. Kapital: awal kalimat selalu besar. Kecil: selalu mulai huruf kecil."))
         ui.section(Lang.tr("Bantuan"))
-        ui.card(ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"))
+        ui.card(ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"), ui.switchRow(Lang.tr("Pindai teks layar penuh"), pf, "scan_full", false))
         ui.section(Lang.tr("Respons"))
         ui.card(
             ui.switchRow(Lang.tr("Suara ketik"), pf, "sound"),
@@ -162,6 +162,7 @@ class SetupActivity : Activity() {
         ui.title(Lang.tr("Emoji & Stiker"))
         ui.section("Emoji")
         ui.card(ui.switchRow(Lang.tr("Pencarian emoji"), pf, "emoji_search"))
+        ui.footer(Lang.tr("Sematkan emoji: tekan-tahan emoji di panel emoji, seret ke baris bawah lalu lepas. Tekan-tahan emoji tersemat untuk melepas."))
         ui.section(Lang.tr("Alat"))
         ui.card(
             ui.navRow(Lang.tr("Stiker")) { startActivity(Intent(this, StickerActivity::class.java)) }

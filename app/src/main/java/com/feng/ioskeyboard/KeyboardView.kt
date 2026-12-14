@@ -63,7 +63,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     companion object {
         const val SHIFT = -1; const val DEL = -2; const val NUM = -3; const val ABC = -4
         const val EMOJI = -5; const val SPACE = -6; const val RET = -7; const val SYM = -8
-        const val GLOBE = -9; const val MIC = -10; const val SCAN = -11
+        const val GLOBE = -9; const val MIC = -10; const val SCAN = -11; const val PIN0 = -100
         const val K_LETTER = 0; const val K_FUNC = 1; const val K_ICON = 2; const val K_PLAIN = 4; const val K_PAD = 5
         // ruang desain landscape (mengikuti gambar referensi 1868 x 405)
         const val LW = 1868f; const val LH = 405f
@@ -106,6 +106,10 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private var oneHand = 0 // 0 normal, 1 kiri, 2 kanan
     private var iconMode = 0 // 0 globe, 1 emoji, 2 keduanya
     private var iconScan = true
+    private var pinned: MutableList<String> = ArrayList()
+    private var pinHover = false
+    private var pinKeyTarget: Key? = null
+    private val pinZone = RectF()
     private val leftEmoji get() = iconMode >= 1
     private val pGlass = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private var edgeKey = ""
@@ -321,6 +325,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         layouts.clear()
         searchEnabled = prefs.getBoolean("emoji_search", true)
         userName = prefs.getString("user_name", "") ?: ""
+        pinned = (prefs.getString("pinned_emoji", "") ?: "").split("|").filter { it.isNotEmpty() }.toMutableList()
+        keysCache.clear()
         langIdx = Langs.cur(context)
         nameShow = prefs.getInt("name_show", 0)
         nameSkew = prefs.getInt("name_skew", 0)
@@ -425,6 +431,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         k += Key("emoji", EMOJI, 83f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         if (iconMode != 1) k += Key("globe", GLOBE, 191f - s / 2, iconCy() - s / 2, s, s, K_ICON)
         k += Key("mic", MIC, 1785f - s / 2, iconCy() - s / 2, s, s, K_ICON)
+        k += pinKeys()
         return k
     }
 
@@ -459,6 +466,50 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun row(chars: List<String>, x0: Float, pitch: Float, w: Float, y: Float): List<Key> =
         chars.mapIndexed { i, c -> Key(c, c[0].code, x0 + i * pitch, ky(y), w, kh(), K_LETTER) }
 
+    private fun savePinned() { prefs.edit().putString("pinned_emoji", pinned.joinToString("|")).apply(); keysCache.clear(); invalidate() }
+
+    /** Emoji yang disematkan, ditampilkan di baris bawah di antara ikon kiri dan mic. */
+    private fun pinKeys(): List<Key> {
+        val cap = if (wide) 8 else 5
+        val list = pinned.take(cap)
+        val s = 90f * iconSz
+        val pitch = if (wide) 130f else 112f
+        val mid = if (wide) 990f else 550f
+        return list.mapIndexed { i, e ->
+            val cx = mid + (i - (list.size - 1) / 2f) * pitch
+            Key(e, PIN0 - i, cx - s / 2, iconCy() - s / 2, s, s, K_ICON)
+        }
+    }
+
+    private fun pinItem(item: String) {
+        if (item.startsWith("@")) return
+        if (pinned.contains(item)) { Toast.makeText(context, Lang.tr("Emoji sudah tersemat"), Toast.LENGTH_SHORT).show(); return }
+        pinned.add(item); while (pinned.size > 8) pinned.removeAt(0)
+        savePinned()
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        Toast.makeText(context, Lang.tr("Emoji disematkan di baris bawah"), Toast.LENGTH_SHORT).show()
+    }
+
+    private val pinLong = Runnable {
+        val k = pinKeyTarget ?: return@Runnable
+        down.clear()
+        pinned.remove(k.label); savePinned()
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        Toast.makeText(context, Lang.tr("Sematan emoji dilepas"), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun drawPinZone(c: Canvas) {
+        if (!zoomActive || isStickerTab() || zoomItem?.startsWith("@") == true) return
+        val h = 96f
+        pinZone.set(if (wide) 260f else 200f, iconCy() - h / 2, if (wide) 1700f else 890f, iconCy() + h / 2)
+        pKey.color = if (pinHover) cBlueDown else cPill
+        c.drawRoundRect(pinZone, h / 2, h / 2, pKey)
+        pTxt.textAlign = Paint.Align.CENTER; pTxt.textSize = ts(38f)
+        pTxt.color = if (pinHover) Color.WHITE else cHint
+        c.drawText(Lang.tr(if (pinHover) "Lepas untuk menyematkan" else "Seret ke sini untuk menyematkan"), pinZone.centerX(), pinZone.centerY() + 13f * tf, pTxt)
+        pTxt.color = cFg
+    }
+
     private fun iconKeys(): List<Key> {
         val s = 90f * iconSz
         val out = ArrayList<Key>()
@@ -475,12 +526,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             first,
             Key(" ", SPACE, 160f, ky(628f), 630f, kh(), K_FUNC),
             Key("\n", RET, 808f, ky(628f), 252f, kh(), K_FUNC)
-        ) + iconKeys()
+        ) + iconKeys() + pinKeys()
         else listOf(
             first, second,
             Key(" ", SPACE, 298f, ky(628f), 492f, kh(), K_FUNC),
             Key("\n", RET, 808f, ky(628f), 252f, kh(), K_FUNC)
-        ) + iconKeys()
+        ) + iconKeys() + pinKeys()
 
     private fun build(p: Int): List<Key> {
         val ck = langIdx * 16 + p + (if (wide) 8 else 0)
@@ -617,7 +668,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         @Suppress("DEPRECATION")
         val b = i.systemWindowInsetBottom
         // bila bar sistem disembunyikan, sisakan jarak kecil untuk gestur
-        val pad = if (barHidden) (8f * resources.displayMetrics.density).toInt() else b
+        val pad = if (barHidden) maxOf(b, (8f * resources.displayMetrics.density).toInt()) else b
         if (pad != bottomInset) { bottomInset = pad; requestLayout() }
         return i
     }
@@ -686,6 +737,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         }
         if (!capturing) {
             if (menuOpen) drawMenu(c)
+            drawPinZone(c)
             drawToneStrip(c)
             drawAccentStrip(c)
             if (prevItem != null) drawPreview(c)
@@ -975,9 +1027,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                     pTxt.textSize = ts(34f); pTxt.color = cHint; pTxt.alpha = (255 * fa).toInt()
                     var t = n; while (pTxt.measureText(t) > 440f && t.length > 3) t = t.dropLast(1)
                     pTxt.textSkewX = -Math.tan(Math.toRadians(nameSkew.toDouble())).toFloat()
-                    c.save(); c.rotate(nameRot.toFloat(), cx, cy)
-                    c.drawText(t, cx, cy + 12f * tf, pTxt)
+                    val ex = if (flashing) cx else k.x + k.w - 34f // nama pengguna di ujung kanan spasi
+                    if (!flashing) pTxt.textAlign = Paint.Align.RIGHT
+                    c.save(); c.rotate(nameRot.toFloat(), ex, cy)
+                    c.drawText(t, ex, cy + 12f * tf, pTxt)
                     c.restore()
+                    pTxt.textAlign = Paint.Align.CENTER
                     pTxt.textSkewX = 0f; pTxt.color = cFg
                 }
             }
@@ -1013,6 +1068,10 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
             GLOBE -> drawSf(c, sfGlobe, cx, cy, 68f * iconSz * tf, col, a)
             SCAN -> drawSf(c, sfScan, cx, cy, 66f * iconSz * tf, col, a)
+            in Int.MIN_VALUE..PIN0 -> {
+                pEmoji.textSize = ts(62f) * iconSz; pEmoji.alpha = a
+                c.drawText(repo.shown(k.label), cx, cy + pEmoji.textSize * 0.355f, pEmoji); pEmoji.alpha = 255
+            }
             else -> drawSf(c, sfMic, cx, cy, 80f * iconSz * tf, col, a)
         }
     }
@@ -1272,7 +1331,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun toneShift(): Int = if (toneBase != null && toneAbove) ((toneRect.height() + 16f) * scale).toInt() else 0
 
     private fun endZoom() {
-        zoomActive = false; zoomPid = -1; zoomItem = null; zoomD0 = 0f
+        zoomActive = false; zoomPid = -1; zoomItem = null; zoomD0 = 0f; pinHover = false
         toneBase = null; toneVars = emptyList(); toneHover = -1
         zoomer.hide()
         invalidate()
@@ -1378,8 +1437,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 if (pi < 0) return true
                 val (sx, sy0) = toScreen(e.getX(pi), e.getY(pi))
                 val sy = sy0 - toneShift()
+                val px = e.getX(pi) / scale; val py = e.getY(pi) / scale
+                val hov = !isStickerTab() && zoomItem?.startsWith("@") != true && pinZone.contains(px - (if (land && !wide) landOff / scale else 0f), py)
+                if (hov != pinHover) { pinHover = hov; invalidate() }
                 if (e.pointerCount >= 2 && zoomD0 > 0f) {
                     zoomer.setZoom(zoomZ0 * pinchDist(e) / zoomD0, this, sx, sy)
+                } else if (pinHover) {
+                    zoomer.update(this, repo.shown(zoomItem ?: ""), null, repo.face, sx, sy)
                 } else if (toneBase != null) {
                     val dx = e.getX(pi) / scale; val dy = e.getY(pi) / scale
                     val inside = dx >= toneRect.left && dx <= toneRect.right && dy >= toneRect.top - 70f && dy <= toneRect.bottom + 30f
@@ -1398,7 +1462,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> { if (e.getPointerId(e.actionIndex) == zoomPid) { commitTone(); endZoom() } else zoomD0 = 0f }
-            MotionEvent.ACTION_UP -> { commitTone(); endZoom() }
+            MotionEvent.ACTION_UP -> { if (pinHover) zoomItem?.let { pinItem(it) } else commitTone(); endZoom() }
             MotionEvent.ACTION_CANCEL -> endZoom()
         }
         return true
@@ -1592,6 +1656,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                     SPACE -> { cursorMode = false; cursorLastX = x; if (!searchMode) handler.postDelayed(spaceLong, 420) }
                     GLOBE -> handler.postDelayed(globeLong, 450)
                     EMOJI -> if (k.kind == K_ICON) handler.postDelayed(globeLong, 450)
+                    else -> if (k.code <= PIN0) { pinKeyTarget = k; handler.postDelayed(pinLong, 600) }
                 }
                 invalidateKey(k)
             }
@@ -1615,7 +1680,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 val k = down.get(id)
                 if (k != null) {
                     down.remove(id)
-                    handler.removeCallbacks(repeatRunnable); handler.removeCallbacks(spaceLong); handler.removeCallbacks(globeLong); handler.removeCallbacks(accentRunnable)
+                    handler.removeCallbacks(repeatRunnable); handler.removeCallbacks(spaceLong); handler.removeCallbacks(globeLong); handler.removeCallbacks(pinLong); handler.removeCallbacks(accentRunnable)
                     repeating = null
                     if (!cursorMode || k.code != SPACE) commit(k)
                     cursorMode = false
@@ -1623,7 +1688,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
-                handler.removeCallbacks(repeatRunnable); handler.removeCallbacks(spaceLong); handler.removeCallbacks(globeLong); handler.removeCallbacks(accentRunnable)
+                handler.removeCallbacks(repeatRunnable); handler.removeCallbacks(spaceLong); handler.removeCallbacks(globeLong); handler.removeCallbacks(pinLong); handler.removeCallbacks(accentRunnable)
                 repeating = null; down.clear(); cursorMode = false; invalidate()
             }
         }
@@ -1979,6 +2044,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             GLOBE -> setLanguage(Langs.next(context, langIdx))
             MIC -> l.onMic()
             SCAN -> l.onScan()
+            in Int.MIN_VALUE..PIN0 -> insertEmoji(k.label)
             else -> {
                 val t = if (page == 0 && shift == 0) k.label.lowercase() else k.label
                 if (searchMode) { query += t.lowercase(); invalidate() } else l.onText(t)

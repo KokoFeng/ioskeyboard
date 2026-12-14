@@ -74,22 +74,17 @@ class ScanActivity : Activity() {
             }
             isClickable = true
         }
-        val sh = intent.getIntExtra("h", 0).let { if (it > dp(200f)) it else (resources.displayMetrics.heightPixels * 0.5f).toInt() }
+        val full = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("scan_full", false)
+        val sh = if (full) ViewGroup.LayoutParams.MATCH_PARENT
+            else intent.getIntExtra("h", 0).let { if (it > dp(200f)) it else (resources.displayMetrics.heightPixels * 0.5f).toInt() }
         root.addView(sheet, FrameLayout.LayoutParams(-1, sh, Gravity.BOTTOM))
-
-        // pegangan kecil di atas panel
-        sheet.addView(View(this).apply {
-            background = GradientDrawable().apply { setColor(0x66FFFFFF); cornerRadius = dp(3f) }
-        }, FrameLayout.LayoutParams(dp(38f).toInt(), dp(5f).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8f).toInt() })
 
         holder = FrameLayout(this)
         holder.clipToOutline = true
         holder.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, dp(22f)) }
+            override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, -dp(40f).toInt(), v.width, v.height, dp(30f)) }
         }
-        sheet.addView(holder, FrameLayout.LayoutParams(-1, -1).apply {
-            topMargin = dp(22f).toInt(); bottomMargin = dp(74f).toInt(); leftMargin = dp(14f).toInt(); rightMargin = dp(14f).toInt()
-        })
+        sheet.addView(holder, FrameLayout.LayoutParams(-1, -1))
         tv = TextureView(this)
         holder.addView(tv, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         holder.addView(Brackets(this), FrameLayout.LayoutParams(-1, -1))
@@ -100,7 +95,12 @@ class ScanActivity : Activity() {
             background = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = dp(16f) }
             text = Lang.tr("Arahkan kamera ke teks")
         }
-        holder.addView(info, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(12f).toInt(); leftMargin = dp(12f).toInt(); rightMargin = dp(12f).toInt() })
+        holder.addView(info, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(26f).toInt(); leftMargin = dp(60f).toInt(); rightMargin = dp(60f).toInt() })
+
+        // pegangan kecil di atas panel
+        sheet.addView(View(this).apply {
+            background = GradientDrawable().apply { setColor(0x66FFFFFF); cornerRadius = dp(3f) }
+        }, FrameLayout.LayoutParams(dp(38f).toInt(), dp(5f).toInt(), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(8f).toInt() })
 
         val close = ImageView(this).apply {
             setImageBitmap(Sf.get(context, "chevron")); setColorFilter(Color.WHITE)
