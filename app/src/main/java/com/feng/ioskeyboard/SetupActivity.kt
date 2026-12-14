@@ -56,7 +56,10 @@ class SetupActivity : Activity() {
         val showHeader = pf.getInt("name_show", 0).let { it == 2 || it == 3 }
         ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"))
         ui.section(Lang.tr("Coba"))
-        ui.card(ui.categoryRow("keyboard", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") })
+        ui.card(
+            ui.categoryRow("keyboard", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") },
+            ui.categoryRow("photo", 0xFFFF375F.toInt(), Lang.tr("Uji latar keyboard"), Lang.tr("Latar gambar untuk cek blur")) { startActivity(Intent(this, BgTestActivity::class.java)) }
+        )
         ui.section(Lang.tr("Keyboard"))
         ui.card(
             ui.categoryRow("half", 0xFF5856D6.toInt(), Lang.tr("Tampilan"), Lang.tr("Tema, font, latar")) { open("look") },
@@ -98,6 +101,7 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Latar"))
         ui.card(
             ui.switchRow(Lang.tr("Latar tembus pandang (blur)"), pf, "material"),
+            ui.sliderRow(Lang.tr("Opasitas latar"), pf, "bg_opacity", 30, 100, 100, "%"),
             ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
         )
         val blur = android.os.Build.VERSION.SDK_INT >= 31 &&

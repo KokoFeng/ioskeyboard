@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#101012</color>
+    <color name="keyboard_bg">#FFE1E2E7</color>
+    <color name="keyboard_key">#EBFFFFFF</color>
+    <color name="keyboard_text">#FF111111</color>
+    <color name="keyboard_border">#33FFFFFF</color>
+    <color name="keyboard_special_key">#FFD5D6DB</color>
 </resources>

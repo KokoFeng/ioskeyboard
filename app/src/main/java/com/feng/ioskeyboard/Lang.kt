@@ -25,6 +25,11 @@ object Lang {
     fun tr(s: String): String = if (en) (EN[s] ?: s) else s
 
     private val EN: Map<String, String> = mapOf(
+        "Opasitas latar" to "Background opacity",
+        "Uji latar keyboard" to "Keyboard background test",
+        "Latar gambar untuk cek blur" to "Image background to check blur",
+        "Pilih gambar sendiri" to "Pick your own image",
+        "Ketuk kolom lagi (atau tutup-buka keyboard) untuk menerapkan opasitas." to "Tap a field again (or reopen the keyboard) to apply the opacity.",
         "Pindai teks layar penuh" to "Scan text full screen",
         "Emoji sudah tersemat" to "Emoji already pinned",
         "Emoji disematkan di baris bawah" to "Emoji pinned to the bottom row",

@@ -267,22 +267,36 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     fun glassOn() = material
-    fun cornerPx(): Float = 24f * resources.displayMetrics.density
+    fun cornerPx(): Float = 40f * resources.displayMetrics.density
 
-    /** Warna tema; bila material aktif, tombol dibuat pejal agar terpisah jelas dari latar. */
+    private var cBgRes = 0xFF1F1F1F.toInt()
+    private var opacity = 100
+    private var bgDrawable: android.graphics.drawable.Drawable? = null
+
+    /** Konteks dengan mode terang/gelap sesuai pengaturan keyboard (bukan mode sistem), untuk membaca values-night. */
+    private fun themedCtx(isLight: Boolean): Context {
+        val cfg = Configuration(resources.configuration)
+        cfg.uiMode = (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+            (if (isLight) Configuration.UI_MODE_NIGHT_NO else Configuration.UI_MODE_NIGHT_YES)
+        return context.createConfigurationContext(cfg)
+    }
+
+    /** Warna dan latar dari res/values(-night)/colors.xml dan res/drawable/keyboard_background.xml. */
     private fun applyColors(isLight: Boolean) {
         applyTheme(isLight)
         glassNow = glassOn()
         if (!glassNow) return
+        val tc = themedCtx(isLight)
+        cKey = tc.getColor(R.color.keyboard_key); cFunc = tc.getColor(R.color.keyboard_special_key)
+        cFg = tc.getColor(R.color.keyboard_text); cBgRes = tc.getColor(R.color.keyboard_bg)
+        pStroke.color = cFg; pFill.color = cFg; pTxt.color = cFg
         if (!isLight) { cShadow = 0x38000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt() }
         else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
+        bgDrawable = try { tc.getDrawable(R.drawable.keyboard_background)?.mutate() } catch (_: Exception) { null }
     }
 
-    /** Warna material: tipis bila blur asli aktif, hampir pejal bila tidak (agar isi aplikasi tak tembus tajam). */
-    private fun materialRgb(): Int = if (light) 0xFFD6D8DE.toInt() else 0xFF1C1C1E.toInt()
-    private fun materialColor(): Int =
-        if (light) (if (blurActive) 0xB8D6D8DE.toInt() else 0xFAD6D8DE.toInt())
-        else (if (blurActive) 0xB01C1C1E.toInt() else 0xFA1C1C1E.toInt())
+    private fun materialRgb(): Int = cBgRes or (0xFF shl 24)
+    private fun materialColor(): Int = (cBgRes and 0x00FFFFFF) or ((Color.alpha(cBgRes) * opacity / 100) shl 24)
 
     fun bgColor(): Int {
         if (!glassOn()) return cBg
@@ -290,37 +304,22 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
     fun isLight(): Boolean = light
 
-    /**
-     * Material translucent: sudut atas membulat, satu garis tepi sangat tipis (terang di atas, memudar ke bawah).
-     * Bagian bawah memudar menjadi warna pejal yang sama.
-     */
+    /** Latar memakai res/drawable/keyboard_background.xml; sudut bawahnya diletakkan di luar layar (hanya sudut atas membulat). */
     private fun drawBackground(c: Canvas) {
-        val r = cornerPx(); val w = width.toFloat(); val h = height.toFloat()
-        if (!glassNow) { rf.set(0f, 0f, w, h + r + 1f); pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
-        rf.set(0f, 0f, w, h + r + 1f)
-        pKey.color = materialColor(); c.drawRoundRect(rf, r, r, pKey)
-        val d = resources.displayMetrics.density
-        val key = "$width,$height,$light"
-        if (key != edgeKey) {
-            edgeKey = key
-            val rgb = materialRgb() and 0x00FFFFFF
-            edgeShader = LinearGradient(0f, 0f, 0f, h * 0.7f,
-                if (light) 0x90FFFFFF.toInt() else 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-            bottomShader = LinearGradient(0f, h - 24f * d, 0f, h, rgb, rgb or (0xFF shl 24), Shader.TileMode.CLAMP)
-        }
-        val sw = 1f * d
-        pGlass.style = Paint.Style.STROKE; pGlass.shader = edgeShader; pGlass.strokeWidth = sw; pGlass.alpha = 255
-        rf.set(sw / 2, sw / 2, w - sw / 2, h + r * 3f)
-        c.drawRoundRect(rf, r - sw / 2, r - sw / 2, pGlass)
-        pGlass.style = Paint.Style.FILL; pGlass.shader = bottomShader
-        c.drawRect(0f, h - 24f * d, w, h, pGlass)
-        pGlass.shader = null
+        val r = cornerPx()
+        if (!glassNow) { rf.set(0f, 0f, width.toFloat(), height + r + 1f); pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
+        val d = bgDrawable
+        if (d == null) { rf.set(0f, 0f, width.toFloat(), height + r + 1f); pKey.color = materialColor(); c.drawRoundRect(rf, r, r, pKey); return }
+        d.alpha = 255 * opacity / 100
+        d.setBounds(0, 0, width, height + (r * 2).toInt())
+        d.draw(c)
     }
 
     fun loadPrefs() {
         val t = prefs.getInt("theme", 0)
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         material = prefs.getBoolean("material", true)
+        opacity = prefs.getInt("bg_opacity", 100).coerceIn(30, 100)
         applyColors(t == 1 || (t == 2 && !sysDark))
         layouts.clear()
         searchEnabled = prefs.getBoolean("emoji_search", true)
@@ -353,7 +352,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun kh() = 120f * hf
     private fun iconCy() = if (wide) 332f * hf + iconDy * 0.4f else ky(838f) + iconDy
     private fun dw() = if (wide) LW else DW
-    private fun keyR() = if (wide) 14f else 21f
+    private fun keyR() = if (glassNow) 13f * resources.displayMetrics.density / scale else if (wide) 14f else 21f
     private fun sugBottom() = if (wide) 92f * hf else ky(165f)
     private fun landPanelPx(w: Int): Float {
         val maxH = resources.displayMetrics.heightPixels * 0.55f - bottomInset
