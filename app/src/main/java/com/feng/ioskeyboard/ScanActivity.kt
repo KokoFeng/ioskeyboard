@@ -58,6 +58,10 @@ class ScanActivity : Activity() {
     @Volatile private var lastRun = 0L
     @Volatile private var closed = false
     private var sensor = 90
+    private var torch = false
+    private var hasFlash = false
+    private var reqBuilder: CaptureRequest.Builder? = null
+    private lateinit var torchBtn: ImageView
     private var preview = Size(1280, 960)
 
     private fun dp(v: Float) = v * resources.displayMetrics.density
@@ -117,6 +121,14 @@ class ScanActivity : Activity() {
             setOnClickListener { insertNow() }
         }
         sheet.addView(insert, FrameLayout.LayoutParams(dp(170f).toInt(), dp(48f).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(13f).toInt() })
+        torchBtn = ImageView(this).apply {
+            setImageBitmap(Sf.get(context, "torchoff")); setColorFilter(Color.WHITE)
+            val p = dp(12f).toInt(); setPadding(p, p, p, p)
+            background = GradientDrawable().apply { setColor(0x99000000.toInt()); shape = GradientDrawable.OVAL }
+            setOnClickListener { toggleTorch() }
+            visibility = View.GONE
+        }
+        sheet.addView(torchBtn, FrameLayout.LayoutParams(dp(48f).toInt(), dp(48f).toInt(), Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(13f).toInt(); leftMargin = dp(22f).toInt() })
         setContentView(root)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
     }
@@ -177,6 +189,8 @@ class ScanActivity : Activity() {
                 ?: mgr.cameraIdList.first()
             val ch = mgr.getCameraCharacteristics(id)
             sensor = ch.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+            hasFlash = ch.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            runOnUiThread { torchBtn.visibility = if (hasFlash) View.VISIBLE else View.GONE }
             val map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP) ?: return
             preview = pickSize(map.getOutputSizes(SurfaceTexture::class.java), 1920)
             val ana = pickSize(map.getOutputSizes(ImageFormat.YUV_420_888), 1600)
@@ -215,7 +229,9 @@ class ScanActivity : Activity() {
             val rb = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(ps); addTarget(rs)
                 set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                if (hasFlash) set(CaptureRequest.FLASH_MODE, if (torch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
             }
+            reqBuilder = rb
             d.createCaptureSession(listOf(ps, rs), object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(s: CameraCaptureSession) {
                     if (closed) { s.close(); return }
@@ -225,6 +241,16 @@ class ScanActivity : Activity() {
                 override fun onConfigureFailed(s: CameraCaptureSession) {}
             }, bg)
         } catch (_: Exception) {}
+    }
+
+    /** Senter menyala/mati selama pemindaian. */
+    private fun toggleTorch() {
+        if (!hasFlash) return
+        torch = !torch
+        reqBuilder?.set(CaptureRequest.FLASH_MODE, if (torch) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+        try { reqBuilder?.let { session?.setRepeatingRequest(it.build(), null, bg) } } catch (_: Exception) {}
+        torchBtn.setImageBitmap(Sf.get(this, if (torch) "torchon" else "torchoff"))
+        torchBtn.setColorFilter(if (torch) 0xFFFFD60A.toInt() else Color.WHITE)
     }
 
     private fun analyze(r: ImageReader) {

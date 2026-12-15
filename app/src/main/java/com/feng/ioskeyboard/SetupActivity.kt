@@ -11,14 +11,14 @@ import android.text.InputType
 
 /** Aplikasi pengaturan: halaman utama berisi kategori, tiap kategori punya halaman sendiri. */
 class SetupActivity : Activity() {
-    private var builtEn = false
+    private var builtCode = ""
     private var blocked = false
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         Lang.load(this)
         if (Guard.blockIfTampered(this)) { blocked = true; return }
-        builtEn = Lang.en
+        builtCode = Lang.code
         val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
         val page = intent.getStringExtra("page") ?: "main"
         if (page == "main") {
@@ -158,7 +158,7 @@ class SetupActivity : Activity() {
         ui.footer(Lang.tr("Ketuk globe untuk berganti bahasa ketikan. Tekan lama globe untuk memilih langsung."))
         ui.section(Lang.tr("Bahasa"))
         ui.card(
-            ui.navRow(Lang.tr("Bahasa"), ui.valueText(if (Lang.en) "English" else "Indonesia")) { startActivity(Intent(this, LanguageActivity::class.java)) }
+            ui.navRow(Lang.tr("Bahasa"), ui.valueText(Lang.currentName())) { startActivity(Intent(this, LanguageActivity::class.java)) }
         )
     }
 
@@ -229,6 +229,6 @@ class SetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // bahasa diganti dari layar Bahasa -> muat ulang tampilan
-        if (!blocked && builtEn != Lang.en) recreate()
+        if (!blocked && builtCode != Lang.code) recreate()
     }
 }

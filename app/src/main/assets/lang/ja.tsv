@@ -1,0 +1,237 @@
+Opasitas latar	背景の不透明度
+Uji latar keyboard	キーボード背景のテスト
+Latar gambar untuk cek blur	ぼかしを確認するための画像背景
+Pilih gambar sendiri	自分の画像を選ぶ
+Ketuk kolom lagi (atau tutup-buka keyboard) untuk menerapkan opasitas.	不透明度を反映するには、入力欄をもう一度タップするか、キーボードを開き直してください。
+Pindai teks layar penuh	テキストスキャンを全画面で表示
+Emoji sudah tersemat	この絵文字はすでに固定されています
+Emoji disematkan di baris bawah	絵文字を下の列に固定しました
+Sematan emoji dilepas	絵文字の固定を解除しました
+Lepas untuk menyematkan	指を離して固定
+Seret ke sini untuk menyematkan	ここにドラッグして固定
+Sematkan emoji: tekan-tahan emoji di panel emoji, seret ke baris bawah lalu lepas. Tekan-tahan emoji tersemat untuk melepas.	絵文字を固定：絵文字パネルで絵文字を長押しし、下の列までドラッグして指を離します。固定した絵文字を長押しすると解除できます。
+Pindai teks	テキストをスキャン
+Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif.	下部バーを隠せるのは、キーボードが描画している場合のみです（Android 15以降）。システム自身のバーはroot権限なしでは隠せません。そこにあるキーボード切替ボタンは、通常、キーボードが2つ以上有効なときだけ表示されます。
+Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif.	Android 15未満ではこの下部バーはシステムが描画するため、root権限なしでは隠せません。そこにあるキーボード切替ボタンは、通常、キーボードが2つ以上有効なときだけ表示されます。
+Arahkan kamera ke teks	カメラをテキストに向けてください
+Sisipkan	挿入
+Belum ada teks terdeteksi	テキストがまだ検出されていません
+Izin kamera diperlukan untuk memindai teks	テキストをスキャンするにはカメラの許可が必要です
+Kamera tidak bisa dibuka	カメラを開けませんでした
+Tempel gambar	画像を貼り付け
+Keduanya	両方
+Ikon pindai teks	テキストスキャンのアイコン
+Latar tembus pandang (blur)	半透明の背景（ぼかし）
+Blur di HP ini: aktif.	この端末のぼかし：有効
+Blur di HP ini: tidak tersedia, latar dibuat hampir pejal.	この端末のぼかし：利用不可。背景はほぼ不透明になります。
+Bar sistem	システムバー
+Sembunyikan bar bawah	下部バーを隠す
+Coba	試す
+Coba keyboard	キーボードを試す
+Huruf, angka, dan telepon	文字、数字、電話
+Keyboard	キーボード
+Tema, font, latar	テーマ、フォント、背景
+Tata letak	レイアウト
+Ukuran dan posisi	サイズと位置
+Pengetikan	入力
+Huruf awal, koreksi, suara, getar	大文字、修正、サウンド、バイブ
+Bahasa ketikan dan aplikasi	入力言語とアプリの言語
+Konten	コンテンツ
+Emoji & Stiker	絵文字とステッカー
+Pencarian, stiker, emoji buatan	検索、ステッカー、カスタム絵文字
+Riwayat salinan	コピー履歴
+Lainnya	その他
+Nama di spasi dan header	スペースバーとヘッダーの名前
+Jalankan setup lagi	セットアップをもう一度実行
+Panduan awal	はじめに
+Ketuk kolom untuk memunculkan keyboard.	入力欄をタップするとキーボードが表示されます。
+Huruf	文字
+Ketik di sini…	ここに入力…
+Number keyboard	数字キーボード
+Angka	数字
+Telepon	電話
+Nomor telepon	電話番号
+Putar HP untuk mencoba tampilan landscape.	横向き表示を試すには、端末を回転させてください。
+Latar	背景
+Mati	オフ
+Semua	すべて
+Ukuran	サイズ
+Ikon bawah	下部アイコン
+Huruf awal	最初の文字
+Otomatis	自動
+Kapital	大文字
+Kecil	小文字
+Otomatis mengikuti aplikasi. Kapital: awal kalimat selalu besar. Kecil: selalu mulai huruf kecil.	自動はアプリに合わせます。大文字：文の最初を常に大文字にします。小文字：常に小文字で始めます。
+Bantuan	サポート
+Respons	フィードバック
+Pilih KeyOS	KeyOSを選択
+Izinkan Mikrofon	マイクを許可
+Lanjutkan	続ける
+Nanti saja	あとで
+Selamat datang di KeyOS	KeyOSへようこそ
+Aktifkan Keyboard	キーボードを有効にする
+Buka pengaturan, lalu nyalakan KeyOS.	設定を開いて、KeyOSをオンにしてください。
+KeyOS sudah aktif	KeyOSは有効です
+KeyOS belum aktif	KeyOSはまだ有効ではありません
+Jadikan KeyOS sebagai keyboard utama.	KeyOSをメインのキーボードにします。
+KeyOS sudah dipilih	KeyOSが選択されています
+KeyOS belum dipilih	KeyOSはまだ選択されていません
+Dikte Suara	音声入力
+Mikrofon hanya dipakai saat kamu mengetuk tombol mikrofon.	マイクはマイクキーをタップしたときだけ使用されます。
+Mikrofon diizinkan	マイクは許可されています
+Mikrofon belum diizinkan	マイクはまだ許可されていません
+Huruf Awal	最初の文字
+Pilih huruf yang muncul duluan.	最初に表示する文字種を選んでください。
+Mengikuti aplikasi	アプリに合わせる
+Kapital dulu	大文字を先に
+Halo, apa kabar?	こんにちは、お元気ですか？
+Kecil dulu	小文字を先に
+halo, apa kabar?	こんにちは、お元気ですか？
+Bisa diubah lagi di pengaturan.	あとから設定で変更できます。
+Ikut sistem	システムに合わせる
+Coba Keyboard	キーボードを試す
+Ketuk kolom di bawah.	下の入力欄をタップしてください。
+Siap Dipakai	準備完了
+Siapa namamu? Boleh dikosongkan.	お名前は？空欄でもかまいません。
+Tidak ditampilkan	表示しない
+Tombol spasi	スペースバー
+Header pengaturan	設定のヘッダー
+Jelaskan perubahan (mis. besar, kiri, putar)	変更内容を入力（例：大きく、左へ、回転）
+Tukar urutan	順番を入れ替え
+Buat ulang	再生成
+Salin gambar	画像をコピー
+Gambar disalin	画像をコピーしました
+Gagal menyalin	コピーできませんでした
+Bagikan emoji	絵文字を共有
+Gagal membagikan	共有できませんでした
+Simpan emoji gabungan	合成絵文字を保存
+Simpan di Emoji	絵文字に保存
+Tersimpan di Emoji (tab Terbaru)	絵文字に保存しました（「最近使った項目」タブ）
+Simpan di Stiker	ステッカーに保存
+Tersimpan di Stiker	ステッカーに保存しました
+Batal	キャンセル
+Aplikasi ini tidak mendukung gambar dari keyboard	このアプリはキーボードからの画像に対応していません
+Aplikasi ini tidak mendukung stiker dari keyboard	このアプリはキーボードからのステッカーに対応していません
+Pengenalan suara tidak tersedia di HP ini	この端末では音声認識を利用できません
+Cari Emoji	絵文字を検索
+Pilih dua emoji…	絵文字を2つ選んでください…
+Pilih satu lagi…	あと1つ選んでください…
+Gabung	合成
+Gabung emoji	絵文字を合成
+Tidak ada hasil	結果がありません
+Belum ada emoji terbaru	最近使った絵文字はまだありません
+Memuat emoji…	絵文字を読み込み中…
+Gabungkan	合成
+Pengaturan Keyboard...	キーボード設定...
+Ganti keyboard	キーボードを切り替え
+Stiker dihapus	ステッカーを削除しました
+Teks	テキスト
+Gambar	画像
+Prompt	プロンプト
+Belum ada teks yang disalin	コピーしたテキストはまだありません
+Belum ada gambar yang disalin	コピーした画像はまだありません
+Belum ada teks panjang yang disalin	コピーした長文はまだありません
+Lepas sematan	固定を解除
+Sematkan	固定
+Hapus	削除
+Izin diberikan. Ketuk mikrofon lagi.	許可されました。もう一度マイクをタップしてください。
+Lewati	スキップ
+Mulai	はじめる
+Lanjut	次へ
+Buka Pengaturan	設定を開く
+Pilih Keyboard	キーボードを選択
+Selesai	完了
+Izinkan	許可
+Nama kamu	あなたの名前
+Tampilkan nama di	名前を表示する場所
+Tidak	なし
+Spasi	スペース
+Selamat datang	ようこそ
+Keyboard bergaya iOS untuk Android.\nKita siapkan dalam beberapa langkah singkat.	Android向けのiOS風キーボードです。\n数ステップで準備しましょう。
+Aktifkan keyboard	キーボードを有効にする
+Nyalakan "KeyOS" pada daftar keyboard,\nlalu kembali ke sini.	キーボード一覧で「KeyOS」をオンにして、\nここに戻ってきてください。
+Pilih keyboard	キーボードを選択
+Pilih "KeyOS" sebagai keyboard yang dipakai saat mengetik.	入力に使うキーボードとして「KeyOS」を選んでください。
+Izin mikrofon	マイクへのアクセス
+Dipakai untuk mengetik dengan suara.\nKamu bisa melewatinya.	音声で入力するために使います。\nスキップすることもできます。
+Siapa namamu?	お名前は？
+Nama bisa ditampilkan di tombol spasi atau di bagian atas pengaturan.	名前はスペースバーや設定の上部に表示できます。
+Siap dipakai	準備完了
+Coba ketik di aplikasi apa pun.\nSemua pengaturan ada di halaman utama.	好きなアプリで入力してみましょう。\nすべての設定はメインページにあります。
+Halo, %s	こんにちは、%s
+KeyOS untuk Android	Android向けKeyOS
+Profil	プロフィール
+Kemiringan huruf nama	名前の傾き
+Putar nama di spasi	スペース上の名前を回転
+Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri.	名前はスペースバーやこのページの上部に表示されます。傾き：マイナスは左、プラスは右に傾きます（斜体のように）。回転：名前の右側または左側を持ち上げます。
+Tampilan	外観
+Tema	テーマ
+Gelap	ダーク
+Terang	ライト
+Sistem	システム
+Tinggi keyboard	キーボードの高さ
+Tinggi kolom pencarian emoji	絵文字検索バーの高さ
+Posisi ikon globe & mic	地球儀とマイクのアイコン位置
+Ukuran ikon globe & mic	地球儀とマイクのアイコンサイズ
+Posisi ikon: nilai negatif menaikkan, positif menurunkan. Perubahan berlaku saat keyboard dibuka lagi.	アイコン位置：マイナス値で上へ、プラス値で下へ移動します。次にキーボードを開いたときに反映されます。
+Mengetik	入力
+Suara ketik	キーボード音
+Getar saat mengetik	触覚フィードバック
+Koreksi otomatis	自動修正
+Pencarian emoji	絵文字検索
+Bar bawah ikut warna keyboard	下部バーをキーボードの色に合わせる
+Alat	ツール
+Stiker	ステッカー
+Ulangi setup awal	セットアップをもう一度実行
+Simpan riwayat clipboard	クリップボード履歴を保存
+Hapus riwayat	履歴を消去
+Hapus riwayat clipboard?	クリップボード履歴を消去しますか？
+Item yang disematkan tidak ikut dihapus.	固定した項目は削除されません。
+Riwayat clipboard dan kata yang kamu ketik hanya disimpan di perangkat ini.	クリップボード履歴と入力した単語は、この端末にのみ保存されます。
+Emoji buatan	カスタム絵文字
+Hapus semua emoji buatan	カスタム絵文字をすべて削除
+Hapus semua emoji buatan?	カスタム絵文字をすべて削除しますか？
+Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus.	「最近使った項目」タブに保存した合成絵文字が削除されます。ステッカーには影響しません。
+Buat emoji gabungan: ketik dua emoji lalu ketuk Gabungkan, atau pakai tombol Gabung di panel emoji.	合成絵文字の作り方：絵文字を2つ入力して「合成」をタップするか、絵文字パネルの「合成」ボタンを使います。
+Buat stiker dari gambar apa saja	好きな画像からステッカーを作成
+Pilih dari galeri	ギャラリーから選択
+Pengaturan	設定
+Teks pada stiker (opsional)	ステッカーの文字（任意）
+Potong membulat	角を丸くする
+Simpan stiker	ステッカーを保存
+Tersimpan: %d stiker. Dari WhatsApp atau Telegram: tekan lama gambar stiker, pilih Bagikan, lalu pilih aplikasi ini.	保存済み：%d個のステッカー。WhatsAppやTelegramから：ステッカーを長押しして「共有」を選び、このアプリを選択します。
+%d stiker disimpan	%d個のステッカーを保存しました
+Pilih gambar dulu	先に画像を選んでください
+Tersimpan: %d stiker.	保存済み：%d個のステッカー。
+Stiker disimpan	ステッカーを保存しました
+Belah dua	分割
+Aksesori di kepala	頭のアクセサリー
+Berdampingan	並べる
+Di sudut	隅に配置
+Campur	ブレンド
+Ekspresi menyatu	表情を融合
+Bahasa berlaku untuk aplikasi dan tampilan keyboard.	言語はアプリとキーボードの表示に適用されます。
+Terjadi kesalahan	問題が発生しました
+KeyOS mengalami error. Laporan sudah tersimpan otomatis.	KeyOSでエラーが発生しました。レポートは自動的に保存されました。
+Laporan error	エラーレポート
+KeyOS berhenti pada pemakaian terakhir. Kirim laporan ini ke developer agar bisa diperbaiki.	KeyOSが前回停止しました。修正できるよう、このレポートを開発者に送信してください。
+Bagikan	共有
+Salin	コピー
+Laporan disalin	レポートをコピーしました
+Gaya font	フォントスタイル
+Reguler	標準
+Tinggi saran teks	候補バーの高さ
+Bahasa keyboard	キーボードの言語
+Ketuk globe untuk berganti bahasa ketikan. Tekan lama globe untuk memilih langsung.	地球儀をタップすると入力言語を切り替えます。長押しすると直接選べます。
+Bahasa	言語
+Ikon kiri bawah	左下のアイコン
+Dukungan	サポート
+Dukung developer	開発者を応援
+Terima kasih sudah memakai aplikasi ini! Dukunganmu membantu pengembangan fitur baru.	ご利用ありがとうございます！皆さまの応援が新機能の開発につながります。
+Buka tautan	リンクを開く
+Tutup	閉じる
+Pilih bahasa	言語を選択
+Ubah bahasa	言語を変更
+Kamu juga bisa mengganti bahasa kapan saja di Pengaturan.	言語はいつでも設定から変更できます。
+Ketuk globe sekali untuk ganti bahasa ketikan; tekan lama untuk menu.	地球儀を1回タップすると入力言語を切り替え、長押しするとメニューが開きます。
+Tidak bisa membuka tautan	リンクを開けませんでした

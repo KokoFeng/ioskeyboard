@@ -300,7 +300,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     fun bgColor(): Int {
         if (!glassOn()) return cBg
-        return if (bottomInset > 0) Color.TRANSPARENT else materialRgb()
+        return if (bottomInset > 0) Color.TRANSPARENT else materialColor()
     }
     fun isLight(): Boolean = light
 
@@ -1145,13 +1145,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
             val label = when {
                 code == 0 -> Lang.tr("Pengaturan Keyboard...")
-                code in 10..14 -> Langs.NAMES[code - 10]
+                code in 10 until 10 + Langs.NAMES.size -> Langs.NAMES[code - 10]
                 code == 3 -> "Emoji"
                 code == 4 -> "Clipboard"
                 code == 7 -> Lang.tr("Pindai teks")
                 else -> Lang.tr("Ganti keyboard")
             }
-            val sel = code in 10..14 && code - 10 == langIdx
+            val sel = code in 10 until 10 + Langs.NAMES.size && code - 10 == langIdx
             if (sel || menuHover == i) {
                 pKey.color = cMenuSel; rf.set(x0 + 12f, y0 + 6f, x0 + menuW() - 12f, y0 + mr - 6f)
                 c.drawRoundRect(rf, (mr - 12f) / 2, (mr - 12f) / 2, pKey)
@@ -1192,7 +1192,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val code = model[row]
         when {
             code == 0 -> l.onOpenSettings()
-            code in 10..14 -> setLanguage(code - 10)
+            code in 10 until 10 + Langs.NAMES.size -> setLanguage(code - 10)
             code == 3 -> { page = 3; searchMode = false; scrollPx = 0f; if (query.isEmpty() && tab == 0) reloadStickers() }
             code == 4 -> { page = 4; searchMode = false; scrollPx = 0f; scroller.forceFinished(true); reloadClip() }
             code == 7 -> l.onScan()

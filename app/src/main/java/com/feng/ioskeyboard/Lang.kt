@@ -3,18 +3,38 @@ package com.feng.ioskeyboard
 import android.content.Context
 import java.util.Locale
 
-/** Bahasa antarmuka aplikasi: Indonesia / English. Kunci terjemahan = teks Indonesia. */
+/** Bahasa antarmuka aplikasi. Kunci terjemahan = teks Indonesia; English ada di kode, bahasa lain di assets/lang/<kode>.tsv. */
 object Lang {
-    @Volatile var en = false
+    val CODES = arrayOf("id", "en", "ms", "ru", "ar", "kk", "es", "ja")
+    val NAMES = arrayOf("Indonesia", "English", "Melayu", "Русский", "العربية", "Қазақша", "Español", "日本語")
+    @Volatile var code = "id"
+    val en: Boolean get() = code == "en"
+    val rtl: Boolean get() = code == "ar"
+    private val cache = HashMap<String, Map<String, String>>()
 
-    /** pref ui_lang: -1 ikut sistem, 0 Indonesia, 1 English */
+    fun currentName(): String = NAMES[CODES.indexOf(code).coerceAtLeast(0)]
+
+    /** pref ui_lang: -1 ikut sistem, selain itu indeks di CODES. */
     fun load(c: Context) {
         val p = c.getSharedPreferences("kb", Context.MODE_PRIVATE).getInt("ui_lang", -1)
-        en = when (p) {
-            0 -> false
-            1 -> true
-            else -> { val l = Locale.getDefault().language; !(l == "in" || l == "id") }
+        code = if (p in CODES.indices) CODES[p] else when (Locale.getDefault().language) {
+            "in", "id" -> "id"; "ms" -> "ms"; "ru" -> "ru"; "ar" -> "ar"; "kk" -> "kk"; "es" -> "es"; "ja" -> "ja"; else -> "en"
         }
+        if (code != "id" && code != "en") ensure(c, code)
+    }
+
+    private fun ensure(c: Context, cd: String) {
+        if (cache.containsKey(cd)) return
+        val m = HashMap<String, String>()
+        try {
+            c.applicationContext.assets.open("lang/$cd.tsv").bufferedReader(Charsets.UTF_8).useLines { ls ->
+                for (l in ls) {
+                    val t = l.indexOf('\t'); if (t <= 0) continue
+                    m[l.substring(0, t).replace("\\n", "\n")] = l.substring(t + 1).replace("\\n", "\n")
+                }
+            }
+        } catch (_: Exception) {}
+        synchronized(cache) { cache[cd] = m }
     }
 
     fun set(c: Context, v: Int) {
@@ -22,7 +42,11 @@ object Lang {
         load(c)
     }
 
-    fun tr(s: String): String = if (en) (EN[s] ?: s) else s
+    fun tr(s: String): String = when (code) {
+        "id" -> s
+        "en" -> EN[s] ?: s
+        else -> cache[code]?.get(s) ?: EN[s] ?: s
+    }
 
     private val EN: Map<String, String> = mapOf(
         "Opasitas latar" to "Background opacity",

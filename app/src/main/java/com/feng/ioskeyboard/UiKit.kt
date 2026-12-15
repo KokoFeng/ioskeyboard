@@ -189,7 +189,7 @@ class Screen(private val act: Activity, val pal: Palette) {
         act.window.decorView.systemUiVisibility = f
     }
 
-    fun show() = act.setContentView(scroll)
+    fun show() { if (Lang.rtl) scroll.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL; act.setContentView(scroll) }
 
     private fun lpH(top: Float = 0f, side: Float = 16f) =
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(top).toInt(); leftMargin = ctx.dp(side).toInt(); rightMargin = ctx.dp(side).toInt() }

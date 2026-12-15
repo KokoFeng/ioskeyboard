@@ -2,18 +2,19 @@ package com.feng.ioskeyboard
 
 import android.content.Context
 
-/** Bahasa ketikan keyboard: Indonesia, English, Español, العربية, Русский. */
+/** Bahasa ketikan keyboard: Indonesia, English, Español, العربية, Русский, Melayu. */
 object Langs {
-    const val ID = 0; const val EN = 1; const val ES = 2; const val AR = 3; const val RU = 4
-    val NAMES = arrayOf("Indonesia", "English (US)", "Español", "العربية", "Русский")
-    val FILES = arrayOf("words_id.txt", "words_en.txt", "words_es.txt", "words_ar.txt", "words_ru.txt")
+    const val ID = 0; const val EN = 1; const val ES = 2; const val AR = 3; const val RU = 4; const val MS = 5
+    val NAMES = arrayOf("Indonesia", "English (US)", "Español", "العربية", "Русский", "Melayu")
+    val FILES = arrayOf("words_id.txt", "words_en.txt", "words_es.txt", "words_ar.txt", "words_ru.txt", "words_ms.txt")
     val ALL = (1 shl NAMES.size) - 1
     val START = arrayOf(
         listOf("saya", "aku", "yang", "kamu", "apa"),
         listOf("I", "the", "you", "to", "it"),
         listOf("yo", "el", "la", "que", "no"),
         listOf("أنا", "هل", "في", "من", "ما"),
-        listOf("я", "не", "что", "в", "это")
+        listOf("я", "не", "что", "в", "это"),
+        listOf("saya", "awak", "yang", "apa", "tidak")
     )
 
     private fun prefs(c: Context) = c.getSharedPreferences("kb", Context.MODE_PRIVATE)

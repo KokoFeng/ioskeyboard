@@ -16,16 +16,15 @@ class LanguageActivity : Activity() {
         val ui = Screen(this, palette())
         ui.title(Lang.tr("Bahasa"))
         ui.section(Lang.tr("Pilih bahasa"))
-        ui.card(
-            ui.checkRow("English", "English", Lang.en) { pick(1) },
-            ui.checkRow("Indonesia", "Bahasa Indonesia", !Lang.en) { pick(0) }
-        )
+        ui.card(*Array(Lang.CODES.size) { i ->
+            ui.checkRow(Lang.NAMES[i], Lang.NAMES[i], Lang.CODES[i] == Lang.code) { pick(i) }
+        })
         ui.footer(Lang.tr("Bahasa berlaku untuk aplikasi dan tampilan keyboard."))
         ui.show()
     }
 
     private fun pick(i: Int) {
-        if ((i == 1) == Lang.en) return
+        if (Lang.CODES[i] == Lang.code) return
         Lang.set(this, i)
         build()
         window.decorView.alpha = 0.35f

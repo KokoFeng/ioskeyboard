@@ -1,0 +1,237 @@
+Opasitas latar	Непрозрачность фона
+Uji latar keyboard	Проверка фона клавиатуры
+Latar gambar untuk cek blur	Фон-картинка для проверки размытия
+Pilih gambar sendiri	Выбрать своё изображение
+Ketuk kolom lagi (atau tutup-buka keyboard) untuk menerapkan opasitas.	Нажмите на поле ещё раз (или заново откройте клавиатуру), чтобы применить непрозрачность.
+Pindai teks layar penuh	Сканирование текста на весь экран
+Emoji sudah tersemat	Эмодзи уже закреплён
+Emoji disematkan di baris bawah	Эмодзи закреплён в нижнем ряду
+Sematan emoji dilepas	Эмодзи откреплён
+Lepas untuk menyematkan	Отпустите, чтобы закрепить
+Seret ke sini untuk menyematkan	Перетащите сюда, чтобы закрепить
+Sematkan emoji: tekan-tahan emoji di panel emoji, seret ke baris bawah lalu lepas. Tekan-tahan emoji tersemat untuk melepas.	Закрепить эмодзи: удерживайте эмодзи на панели, перетащите в нижний ряд и отпустите. Удерживайте закреплённый эмодзи, чтобы открепить.
+Pindai teks	Сканировать текст
+Hanya bisa menyembunyikan bar bawah yang digambar keyboard (Android 15+). Bar milik sistem tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif.	Нижнюю панель можно скрыть, только если её рисует клавиатура (Android 15+). Системную панель нельзя скрыть без root. Кнопка смены клавиатуры на ней обычно появляется, только когда включено больше одной клавиатуры.
+Di bawah Android 15 bar bawah itu digambar sistem, jadi tidak bisa disembunyikan tanpa root. Tombol ganti keyboard di bar itu biasanya muncul hanya bila ada lebih dari satu keyboard aktif.	В версиях ниже Android 15 эту панель рисует система, поэтому без root её не скрыть. Кнопка смены клавиатуры на ней обычно появляется, только когда включено больше одной клавиатуры.
+Arahkan kamera ke teks	Наведите камеру на текст
+Sisipkan	Вставить
+Belum ada teks terdeteksi	Текст пока не обнаружен
+Izin kamera diperlukan untuk memindai teks	Для сканирования текста нужно разрешение камеры
+Kamera tidak bisa dibuka	Не удалось открыть камеру
+Tempel gambar	Вставить изображение
+Keduanya	Оба
+Ikon pindai teks	Значок сканирования текста
+Latar tembus pandang (blur)	Полупрозрачный фон (размытие)
+Blur di HP ini: aktif.	Размытие на этом телефоне: включено.
+Blur di HP ini: tidak tersedia, latar dibuat hampir pejal.	Размытие на этом телефоне: недоступно, фон почти сплошной.
+Bar sistem	Системная панель
+Sembunyikan bar bawah	Скрыть нижнюю панель
+Coba	Проверка
+Coba keyboard	Проверить клавиатуру
+Huruf, angka, dan telepon	Буквы, цифры и телефон
+Keyboard	Клавиатура
+Tema, font, latar	Тема, шрифт, фон
+Tata letak	Раскладка
+Ukuran dan posisi	Размер и положение
+Pengetikan	Набор текста
+Huruf awal, koreksi, suara, getar	Заглавные, исправление, звук, вибрация
+Bahasa ketikan dan aplikasi	Язык ввода и приложения
+Konten	Контент
+Emoji & Stiker	Эмодзи и стикеры
+Pencarian, stiker, emoji buatan	Поиск, стикеры, свои эмодзи
+Riwayat salinan	История копирования
+Lainnya	Ещё
+Nama di spasi dan header	Имя на пробеле и в заголовке
+Jalankan setup lagi	Запустить настройку заново
+Panduan awal	Первые шаги
+Ketuk kolom untuk memunculkan keyboard.	Нажмите на поле, чтобы показать клавиатуру.
+Huruf	Буквы
+Ketik di sini…	Введите здесь…
+Number keyboard	Цифровая клавиатура
+Angka	Число
+Telepon	Телефон
+Nomor telepon	Номер телефона
+Putar HP untuk mencoba tampilan landscape.	Поверните телефон, чтобы проверить альбомный режим.
+Latar	Фон
+Mati	Выкл.
+Semua	Все
+Ukuran	Размер
+Ikon bawah	Нижние значки
+Huruf awal	Первая буква
+Otomatis	Автоматически
+Kapital	Заглавная
+Kecil	Строчная
+Otomatis mengikuti aplikasi. Kapital: awal kalimat selalu besar. Kecil: selalu mulai huruf kecil.	Автоматически — как в приложении. Заглавная: предложения всегда начинаются с заглавной. Строчная: всегда начинать со строчной.
+Bantuan	Помощь
+Respons	Отклик
+Pilih KeyOS	Выбрать KeyOS
+Izinkan Mikrofon	Разрешить микрофон
+Lanjutkan	Продолжить
+Nanti saja	Не сейчас
+Selamat datang di KeyOS	Добро пожаловать в KeyOS
+Aktifkan Keyboard	Включить клавиатуру
+Buka pengaturan, lalu nyalakan KeyOS.	Откройте настройки и включите KeyOS.
+KeyOS sudah aktif	KeyOS включена
+KeyOS belum aktif	KeyOS ещё не включена
+Jadikan KeyOS sebagai keyboard utama.	Сделайте KeyOS основной клавиатурой.
+KeyOS sudah dipilih	KeyOS выбрана
+KeyOS belum dipilih	KeyOS ещё не выбрана
+Dikte Suara	Голосовой ввод
+Mikrofon hanya dipakai saat kamu mengetuk tombol mikrofon.	Микрофон используется, только когда вы нажимаете кнопку микрофона.
+Mikrofon diizinkan	Микрофон разрешён
+Mikrofon belum diizinkan	Микрофон ещё не разрешён
+Huruf Awal	Первая буква
+Pilih huruf yang muncul duluan.	Выберите, какая буква будет первой.
+Mengikuti aplikasi	Как в приложении
+Kapital dulu	Сначала заглавная
+Halo, apa kabar?	Привет, как дела?
+Kecil dulu	Сначала строчная
+halo, apa kabar?	привет, как дела?
+Bisa diubah lagi di pengaturan.	Это можно изменить позже в настройках.
+Ikut sistem	Как в системе
+Coba Keyboard	Проверка клавиатуры
+Ketuk kolom di bawah.	Нажмите на поле ниже.
+Siap Dipakai	Всё готово
+Siapa namamu? Boleh dikosongkan.	Как вас зовут? Можно оставить пустым.
+Tidak ditampilkan	Не показывать
+Tombol spasi	Пробел
+Header pengaturan	Заголовок настроек
+Jelaskan perubahan (mis. besar, kiri, putar)	Опишите изменение (например: больше, левее, повернуть)
+Tukar urutan	Поменять порядок
+Buat ulang	Создать заново
+Salin gambar	Копировать изображение
+Gambar disalin	Изображение скопировано
+Gagal menyalin	Не удалось скопировать
+Bagikan emoji	Поделиться эмодзи
+Gagal membagikan	Не удалось поделиться
+Simpan emoji gabungan	Сохранить составной эмодзи
+Simpan di Emoji	Сохранить в «Эмодзи»
+Tersimpan di Emoji (tab Terbaru)	Сохранено в «Эмодзи» (вкладка «Недавние»)
+Simpan di Stiker	Сохранить в «Стикеры»
+Tersimpan di Stiker	Сохранено в «Стикеры»
+Batal	Отмена
+Aplikasi ini tidak mendukung gambar dari keyboard	Это приложение не поддерживает изображения с клавиатуры
+Aplikasi ini tidak mendukung stiker dari keyboard	Это приложение не поддерживает стикеры с клавиатуры
+Pengenalan suara tidak tersedia di HP ini	Распознавание речи недоступно на этом телефоне
+Cari Emoji	Поиск эмодзи
+Pilih dua emoji…	Выберите два эмодзи…
+Pilih satu lagi…	Выберите ещё один…
+Gabung	Объединить
+Gabung emoji	Объединить эмодзи
+Tidak ada hasil	Нет результатов
+Belum ada emoji terbaru	Недавних эмодзи пока нет
+Memuat emoji…	Загрузка эмодзи…
+Gabungkan	Объединить
+Pengaturan Keyboard...	Настройки клавиатуры...
+Ganti keyboard	Сменить клавиатуру
+Stiker dihapus	Стикер удалён
+Teks	Текст
+Gambar	Изображения
+Prompt	Промпты
+Belum ada teks yang disalin	Скопированного текста пока нет
+Belum ada gambar yang disalin	Скопированных изображений пока нет
+Belum ada teks panjang yang disalin	Скопированного длинного текста пока нет
+Lepas sematan	Открепить
+Sematkan	Закрепить
+Hapus	Удалить
+Izin diberikan. Ketuk mikrofon lagi.	Разрешение получено. Нажмите микрофон ещё раз.
+Lewati	Пропустить
+Mulai	Начать
+Lanjut	Далее
+Buka Pengaturan	Открыть настройки
+Pilih Keyboard	Выбрать клавиатуру
+Selesai	Готово
+Izinkan	Разрешить
+Nama kamu	Ваше имя
+Tampilkan nama di	Показывать имя
+Tidak	Нигде
+Spasi	Пробел
+Selamat datang	Добро пожаловать
+Keyboard bergaya iOS untuk Android.\nKita siapkan dalam beberapa langkah singkat.	Клавиатура в стиле iOS для Android.\nНастроим её за несколько быстрых шагов.
+Aktifkan keyboard	Включите клавиатуру
+Nyalakan "KeyOS" pada daftar keyboard,\nlalu kembali ke sini.	Включите "KeyOS" в списке клавиатур\nи вернитесь сюда.
+Pilih keyboard	Выберите клавиатуру
+Pilih "KeyOS" sebagai keyboard yang dipakai saat mengetik.	Выберите "KeyOS" как клавиатуру для набора текста.
+Izin mikrofon	Доступ к микрофону
+Dipakai untuk mengetik dengan suara.\nKamu bisa melewatinya.	Нужен для голосового ввода.\nМожно пропустить.
+Siapa namamu?	Как вас зовут?
+Nama bisa ditampilkan di tombol spasi atau di bagian atas pengaturan.	Имя может отображаться на пробеле или в верхней части настроек.
+Siap dipakai	Всё готово
+Coba ketik di aplikasi apa pun.\nSemua pengaturan ada di halaman utama.	Попробуйте набрать текст в любом приложении.\nВсе настройки на главной странице.
+Halo, %s	Привет, %s
+KeyOS untuk Android	KeyOS для Android
+Profil	Профиль
+Kemiringan huruf nama	Наклон имени
+Putar nama di spasi	Поворот имени на пробеле
+Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri.	Имя отображается на пробеле и/или вверху этой страницы. Наклон: отрицательное значение — влево, положительное — вправо (как курсив). Поворот: поднимает правую или левую сторону имени.
+Tampilan	Оформление
+Tema	Тема
+Gelap	Тёмная
+Terang	Светлая
+Sistem	Системная
+Tinggi keyboard	Высота клавиатуры
+Tinggi kolom pencarian emoji	Высота строки поиска эмодзи
+Posisi ikon globe & mic	Положение значков глобуса и микрофона
+Ukuran ikon globe & mic	Размер значков глобуса и микрофона
+Posisi ikon: nilai negatif menaikkan, positif menurunkan. Perubahan berlaku saat keyboard dibuka lagi.	Положение значков: отрицательные значения поднимают, положительные опускают. Изменения применяются при следующем открытии клавиатуры.
+Mengetik	Набор текста
+Suara ketik	Звуки клавиатуры
+Getar saat mengetik	Тактильный отклик
+Koreksi otomatis	Автоисправление
+Pencarian emoji	Поиск эмодзи
+Bar bawah ikut warna keyboard	Цвет нижней панели как у клавиатуры
+Alat	Инструменты
+Stiker	Стикеры
+Ulangi setup awal	Запустить настройку заново
+Simpan riwayat clipboard	Сохранять историю буфера обмена
+Hapus riwayat	Очистить историю
+Hapus riwayat clipboard?	Очистить историю буфера обмена?
+Item yang disematkan tidak ikut dihapus.	Закреплённые элементы не будут удалены.
+Riwayat clipboard dan kata yang kamu ketik hanya disimpan di perangkat ini.	История буфера обмена и введённые слова хранятся только на этом устройстве.
+Emoji buatan	Свои эмодзи
+Hapus semua emoji buatan	Удалить все свои эмодзи
+Hapus semua emoji buatan?	Удалить все свои эмодзи?
+Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus.	Составные эмодзи, сохранённые во вкладке «Недавние», будут удалены. Стикеры не затрагиваются.
+Buat emoji gabungan: ketik dua emoji lalu ketuk Gabungkan, atau pakai tombol Gabung di panel emoji.	Чтобы создать составной эмодзи, введите два эмодзи и нажмите «Объединить» или используйте кнопку «Объединить» на панели эмодзи.
+Buat stiker dari gambar apa saja	Создайте стикер из любого изображения
+Pilih dari galeri	Выбрать из галереи
+Pengaturan	Настройки
+Teks pada stiker (opsional)	Текст на стикере (необязательно)
+Potong membulat	Скруглённые углы
+Simpan stiker	Сохранить стикер
+Tersimpan: %d stiker. Dari WhatsApp atau Telegram: tekan lama gambar stiker, pilih Bagikan, lalu pilih aplikasi ini.	Сохранено стикеров: %d. Из WhatsApp или Telegram: удерживайте стикер, выберите «Поделиться» и это приложение.
+%d stiker disimpan	Сохранено стикеров: %d
+Pilih gambar dulu	Сначала выберите изображение
+Tersimpan: %d stiker.	Сохранено стикеров: %d.
+Stiker disimpan	Стикер сохранён
+Belah dua	Разделить
+Aksesori di kepala	Аксессуар на голове
+Berdampingan	Рядом
+Di sudut	В углу
+Campur	Смешать
+Ekspresi menyatu	Объединённое выражение
+Bahasa berlaku untuk aplikasi dan tampilan keyboard.	Язык применяется к приложению и интерфейсу клавиатуры.
+Terjadi kesalahan	Что-то пошло не так
+KeyOS mengalami error. Laporan sudah tersimpan otomatis.	В KeyOS произошла ошибка. Отчёт сохранён автоматически.
+Laporan error	Отчёт об ошибке
+KeyOS berhenti pada pemakaian terakhir. Kirim laporan ini ke developer agar bisa diperbaiki.	В прошлый раз KeyOS остановилась. Отправьте этот отчёт разработчику, чтобы он мог всё исправить.
+Bagikan	Поделиться
+Salin	Копировать
+Laporan disalin	Отчёт скопирован
+Gaya font	Начертание шрифта
+Reguler	Обычное
+Tinggi saran teks	Высота строки подсказок
+Bahasa keyboard	Языки клавиатуры
+Ketuk globe untuk berganti bahasa ketikan. Tekan lama globe untuk memilih langsung.	Нажмите на глобус, чтобы сменить язык ввода. Удерживайте глобус, чтобы выбрать язык напрямую.
+Bahasa	Язык
+Ikon kiri bawah	Левый нижний значок
+Dukungan	Поддержка
+Dukung developer	Поддержать разработчика
+Terima kasih sudah memakai aplikasi ini! Dukunganmu membantu pengembangan fitur baru.	Спасибо, что пользуетесь приложением! Ваша поддержка помогает создавать новые функции.
+Buka tautan	Открыть ссылку
+Tutup	Закрыть
+Pilih bahasa	Выберите язык
+Ubah bahasa	Сменить язык
+Kamu juga bisa mengganti bahasa kapan saja di Pengaturan.	Язык можно изменить в любой момент в настройках.
+Ketuk globe sekali untuk ganti bahasa ketikan; tekan lama untuk menu.	Нажмите на глобус один раз, чтобы сменить язык ввода; удерживайте для меню.
+Tidak bisa membuka tautan	Не удалось открыть ссылку
