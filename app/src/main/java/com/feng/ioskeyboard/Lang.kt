@@ -50,6 +50,13 @@ object Lang {
 
     private val EN: Map<String, String> = mapOf(
         "Opasitas latar" to "Background opacity",
+        "Kembali" to "Back",
+        "Latar uji" to "Test backdrop",
+        "Foto sendiri" to "Own photo",
+        "Galeri" to "Gallery",
+        "Pesan" to "Messages",
+        "Geser layar ke atas-bawah, lalu ketuk kolom: keyboard akan memburamkan apa pun di belakangnya." to "Scroll the screen, then tap a field: the keyboard blurs whatever is behind it.",
+        "Pilih foto sendiri" to "Choose your own photo",
         "Uji latar keyboard" to "Keyboard background test",
         "Latar gambar untuk cek blur" to "Image background to check blur",
         "Pilih gambar sendiri" to "Pick your own image",

@@ -145,6 +145,16 @@ class IosSegment(c: Context, private val pal: Palette, private val labels: Array
     }
 }
 
+class BackChevron(c: Context, private val color: Int) : View(c) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(2.8f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dp(14f).toInt(), context.dp(24f).toInt())
+    override fun onDraw(cv: Canvas) {
+        p.color = color
+        val w = width.toFloat(); val h = height.toFloat()
+        cv.drawLine(w * 0.8f, h * 0.2f, w * 0.2f, h * 0.5f, p); cv.drawLine(w * 0.2f, h * 0.5f, w * 0.8f, h * 0.8f, p)
+    }
+}
+
 class Chevron(c: Context, private val color: Int) : View(c) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = c.dp(2.2f); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dp(12f).toInt(), context.dp(20f).toInt())
@@ -165,39 +175,80 @@ class CheckMark(c: Context, private val color: Int) : View(c) {
     }
 }
 
-/** Pembangun layar ala Pengaturan iOS. */
+/** Pembangun layar ala Pengaturan iOS: judul besar yang menyusut jadi judul tengah di bar atas, kartu membulat, ikon squircle. */
 @Suppress("DEPRECATION")
 class Screen(private val act: Activity, val pal: Palette) {
     private val ctx: Context = act
     val list = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val scroll = ScrollView(ctx)
+    private val root = FrameLayout(ctx)
+    private val navBar = FrameLayout(ctx)
+    private val navBg = View(ctx)
+    private val navLine = View(ctx)
+    private val navTitle = TextView(ctx)
+    private val edge = android.os.Build.VERSION.SDK_INT >= 30
+    private val navH = ctx.dp(44f).toInt()
+    private val cardR = ctx.dp(20f)
+    private var hasBack = false
 
     init {
-        scroll.setBackgroundColor(pal.bg)
+        root.setBackgroundColor(pal.bg)
         scroll.isFillViewport = true
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        if (android.os.Build.VERSION.SDK_INT >= 30) scroll.setOnApplyWindowInsetsListener { v, i ->
-            val s = i.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.ime())
-            v.setPadding(s.left, s.top, s.right, s.bottom); i
-        } else scroll.fitsSystemWindows = true
+        scroll.isVerticalScrollBarEnabled = false
         scroll.addView(list, ViewGroup.LayoutParams(-1, -2))
-        list.setPadding(0, 0, 0, ctx.dp(40f).toInt())
-        act.window.statusBarColor = pal.bg
-        act.window.navigationBarColor = pal.bg
+        list.setPadding(0, navH, 0, ctx.dp(40f).toInt())
+
+        navBg.setBackgroundColor((pal.bg and 0x00FFFFFF) or 0xEB000000.toInt()); navBg.alpha = 0f
+        navLine.setBackgroundColor(pal.sep); navLine.alpha = 0f
+        navTitle.apply {
+            setTextColor(pal.text); textSize = 17f; typeface = Fonts.medium(ctx); gravity = Gravity.CENTER
+            maxLines = 1; alpha = 0f; setPadding(ctx.dp(110f).toInt(), 0, ctx.dp(110f).toInt(), 0)
+        }
+        navBar.addView(navBg, FrameLayout.LayoutParams(-1, -1))
+        navBar.addView(navLine, FrameLayout.LayoutParams(-1, 1, Gravity.BOTTOM))
+        navBar.addView(navTitle, FrameLayout.LayoutParams(-1, navH, Gravity.BOTTOM))
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1))
+        root.addView(navBar, FrameLayout.LayoutParams(-1, navH, Gravity.TOP))
+
+        scroll.setOnScrollChangeListener { _, _, y, _, _ ->
+            val a = ((y - ctx.dp(26f)) / ctx.dp(26f)).coerceIn(0f, 1f)
+            navBg.alpha = a; navLine.alpha = a; navTitle.alpha = a
+        }
+
+        if (edge) {
+            act.window.setDecorFitsSystemWindows(false)
+            root.setOnApplyWindowInsetsListener { _, i -> applyInsets(i.systemWindowInsetTop, i.systemWindowInsetBottom); i }
+            act.window.statusBarColor = Color.TRANSPARENT
+            act.window.navigationBarColor = Color.TRANSPARENT
+        } else {
+            root.fitsSystemWindows = true
+            act.window.statusBarColor = pal.bg
+            act.window.navigationBarColor = pal.bg
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 29) act.window.isNavigationBarContrastEnforced = false
         var f = act.window.decorView.systemUiVisibility
         if (!pal.dark) f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
         act.window.decorView.systemUiVisibility = f
     }
 
-    fun show() { if (Lang.rtl) scroll.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL; act.setContentView(scroll) }
+    private fun applyInsets(top: Int, bottom: Int) {
+        val lp = navBar.layoutParams
+        lp.height = navH + top
+        navBar.layoutParams = lp
+        list.setPadding(0, navH + top, 0, ctx.dp(40f).toInt() + bottom)
+    }
+
+    fun show() { if (Lang.rtl) root.layoutDirection = View.LAYOUT_DIRECTION_RTL; act.setContentView(root) }
 
     private fun lpH(top: Float = 0f, side: Float = 16f) =
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(top).toInt(); leftMargin = ctx.dp(side).toInt(); rightMargin = ctx.dp(side).toInt() }
 
     fun title(t: String, sub: String? = null) {
+        navTitle.text = t
         list.addView(TextView(ctx).apply {
             text = t; setTextColor(pal.text); textSize = 34f; typeface = Fonts.heavy(ctx)
-        }, lpH(24f, 20f))
+        }, lpH(6f, 20f))
         if (sub != null) list.addView(TextView(ctx).apply { text = sub; setTextColor(pal.sub); textSize = 15f }, lpH(2f, 20f))
     }
 
@@ -206,20 +257,20 @@ class Screen(private val act: Activity, val pal: Palette) {
     }
 
     fun footer(t: String): TextView {
-        val tv = TextView(ctx).apply { text = t; setTextColor(pal.sub); textSize = 13f; setPadding(ctx.dp(16f).toInt(), 0, ctx.dp(16f).toInt(), 0) }
+        val tv = TextView(ctx).apply { text = t; setTextColor(pal.sub); textSize = 13f; setLineSpacing(0f, 1.08f); setPadding(ctx.dp(16f).toInt(), 0, ctx.dp(16f).toInt(), 0) }
         list.addView(tv, lpH(8f, 20f)); return tv
     }
 
-    /** Kartu bersudut membulat berisi baris-baris dengan garis pemisah. */
+    /** Kartu bersudut membulat berisi baris-baris dengan garis pemisah (garis menjorok seperti iOS). */
     fun card(vararg rows: View) {
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply { setColor(pal.card); cornerRadius = ctx.dp(14f) }
+            background = GradientDrawable().apply { setColor(pal.card); cornerRadius = cardR }
             clipToOutline = true; outlineProvider = ViewOutlineProvider.BACKGROUND
         }
         rows.forEachIndexed { i, r ->
             if (i > 0) card.addView(View(ctx).apply { setBackgroundColor(pal.sep) },
-                LinearLayout.LayoutParams(-1, 1).apply { leftMargin = ctx.dp(16f).toInt() })
+                LinearLayout.LayoutParams(-1, 1).apply { leftMargin = ctx.dp(if (r.tag == "icon") 62f else 16f).toInt() })
             card.addView(r, LinearLayout.LayoutParams(-1, -2))
         }
         list.addView(card, lpH(0f, 16f))
@@ -245,6 +296,29 @@ class Screen(private val act: Activity, val pal: Palette) {
 
     private fun label(t: String, color: Int = pal.text) = TextView(ctx).apply { text = t; setTextColor(color); textSize = 17f; typeface = Fonts.main(ctx) }
 
+    /** Kartu profil besar di puncak Pengaturan (ikon aplikasi, nama, keterangan). */
+    fun heroCard(iconRes: Int, t: String, sub: String, action: () -> Unit) {
+        val r = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dp(16f).toInt(), ctx.dp(14f).toInt(), ctx.dp(16f).toInt(), ctx.dp(14f).toInt())
+        }
+        val ic = android.widget.ImageView(ctx).apply {
+            setImageResource(iconRes); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setRoundRect(0, 0, v.width, v.height, v.width * 0.225f) }
+            }
+        }
+        r.addView(ic, LinearLayout.LayoutParams(ctx.dp(62f).toInt(), ctx.dp(62f).toInt()).apply { rightMargin = ctx.dp(16f).toInt() })
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(TextView(ctx).apply { text = t; setTextColor(pal.text); textSize = 21f; typeface = Fonts.medium(ctx); maxLines = 1 })
+        col.addView(TextView(ctx).apply { text = sub; setTextColor(pal.sub); textSize = 14f })
+        r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(Chevron(ctx, pal.sub), LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(8f).toInt() })
+        pressable(r, action)
+        card(r)
+    }
+
     /** Baris navigasi: judul, nilai opsional di kanan, panah. */
     fun navRow(t: String, value: TextView? = null, color: Int = pal.text, action: () -> Unit): View {
         val r = rowBase()
@@ -255,13 +329,15 @@ class Screen(private val act: Activity, val pal: Palette) {
         return r
     }
 
-    /** Baris kategori: ikon kotak berwarna, judul, keterangan, panah. */
+    /** Baris kategori: ikon squircle berwarna, judul, keterangan, panah. */
     fun categoryRow(glyph: String, tint: Int, t: String, sub: String, action: () -> Unit): View {
         val r = rowBase()
+        r.tag = "icon"
+        r.minimumHeight = ctx.dp(58f).toInt()
         val ic = android.widget.ImageView(ctx).apply {
             setImageBitmap(Sf.get(ctx, glyph)); setColorFilter(Color.WHITE); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             val p = ctx.dp(7f).toInt(); setPadding(p, p, p, p)
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(lighten(tint), tint)).apply { cornerRadius = ctx.dp(8f) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(lighten(tint), tint)).apply { cornerRadius = ctx.dp(8.5f) }
         }
         r.addView(ic, LinearLayout.LayoutParams(ctx.dp(32f).toInt(), ctx.dp(32f).toInt()).apply { rightMargin = ctx.dp(14f).toInt() })
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -276,12 +352,25 @@ class Screen(private val act: Activity, val pal: Palette) {
     private fun lighten(c: Int) = Color.rgb(
         (Color.red(c) + 45).coerceAtMost(255), (Color.green(c) + 45).coerceAtMost(255), (Color.blue(c) + 45).coerceAtMost(255))
 
+    /** Tombol kembali di bar atas: panah biru + nama halaman sebelumnya. */
     fun backButton(t: String) {
-        list.addView(TextView(ctx).apply {
-            text = "‹  $t"; setTextColor(pal.accent); textSize = 17f
-            setPadding(0, ctx.dp(8f).toInt(), ctx.dp(24f).toInt(), ctx.dp(8f).toInt())
-            setOnClickListener { act.finish() }
-        }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(20f).toInt(); topMargin = ctx.dp(8f).toInt() })
+        if (hasBack) return
+        hasBack = true
+        val b = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dp(8f).toInt(), 0, ctx.dp(16f).toInt(), 0)
+            addView(BackChevron(ctx, pal.accent))
+            addView(TextView(ctx).apply { text = t; setTextColor(pal.accent); textSize = 17f; maxLines = 1; setPadding(ctx.dp(2f).toInt(), 0, 0, 0) })
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> v.alpha = 0.4f
+                    MotionEvent.ACTION_UP -> { v.alpha = 1f; act.finish() }
+                    MotionEvent.ACTION_CANCEL -> v.alpha = 1f
+                }
+                true
+            }
+        }
+        navBar.addView(b, FrameLayout.LayoutParams(-2, navH, Gravity.BOTTOM or Gravity.START))
     }
 
     /** Kolom untuk mencoba keyboard. */
@@ -360,7 +449,7 @@ class Screen(private val act: Activity, val pal: Palette) {
         val b = TextView(ctx).apply {
             text = t; setTextColor(Color.WHITE); textSize = 17f; gravity = Gravity.CENTER
             typeface = Fonts.medium(ctx)
-            background = GradientDrawable().apply { setColor(pal.accent); cornerRadius = ctx.dp(14f) }
+            background = GradientDrawable().apply { setColor(pal.accent); cornerRadius = ctx.dp(26f) }
             setPadding(0, ctx.dp(15f).toInt(), 0, ctx.dp(15f).toInt())
             setOnTouchListener { v, e ->
                 when (e.actionMasked) {
@@ -378,7 +467,7 @@ class Screen(private val act: Activity, val pal: Palette) {
 
     fun rawCard(content: View) {
         val card = FrameLayout(ctx).apply {
-            background = GradientDrawable().apply { setColor(pal.card); cornerRadius = ctx.dp(14f) }
+            background = GradientDrawable().apply { setColor(pal.card); cornerRadius = cardR }
             clipToOutline = true; outlineProvider = ViewOutlineProvider.BACKGROUND
         }
         card.addView(content, FrameLayout.LayoutParams(-1, -2))

@@ -14,6 +14,7 @@ class LanguageActivity : Activity() {
 
     private fun build() {
         val ui = Screen(this, palette())
+        ui.backButton(Lang.tr("Bahasa"))
         ui.title(Lang.tr("Bahasa"))
         ui.section(Lang.tr("Pilih bahasa"))
         ui.card(*Array(Lang.CODES.size) { i ->

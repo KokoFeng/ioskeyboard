@@ -31,7 +31,23 @@ class SetupActivity : Activity() {
         build(page, pf)
     }
 
-    private fun open(p: String) = startActivity(Intent(this, SetupActivity::class.java).putExtra("page", p))
+    @Suppress("DEPRECATION")
+    private fun open(p: String) {
+        startActivity(Intent(this, SetupActivity::class.java).putExtra("page", p))
+        overridePendingTransition(R.anim.ios_in_right, R.anim.ios_out_left)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun openBgTest() {
+        startActivity(Intent(this, BgTestActivity::class.java))
+        overridePendingTransition(R.anim.ios_in_right, R.anim.ios_out_left)
+    }
+
+    @Suppress("DEPRECATION")
+    override fun finish() {
+        super.finish()
+        if (intent?.getStringExtra("page") != null) overridePendingTransition(R.anim.ios_in_left, R.anim.ios_out_right)
+    }
 
     private fun build(page: String, pf: SharedPreferences) {
         val pal = palette()
@@ -55,10 +71,11 @@ class SetupActivity : Activity() {
         val name = pf.getString("user_name", "") ?: ""
         val showHeader = pf.getInt("name_show", 0).let { it == 2 || it == 3 }
         ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"))
+        ui.heroCard(R.mipmap.ic_launcher, if (name.isNotBlank()) name else "KeyOS", Lang.tr("Feng iOS on Droid"), { open("profile") })
         ui.section(Lang.tr("Coba"))
         ui.card(
             ui.categoryRow("keyboard", 0xFF007AFF.toInt(), Lang.tr("Coba keyboard"), Lang.tr("Huruf, angka, dan telepon")) { open("try") },
-            ui.categoryRow("photo", 0xFFFF375F.toInt(), Lang.tr("Uji latar keyboard"), Lang.tr("Latar gambar untuk cek blur")) { startActivity(Intent(this, BgTestActivity::class.java)) }
+            ui.categoryRow("photo", 0xFFFF375F.toInt(), Lang.tr("Uji latar keyboard"), Lang.tr("Latar gambar untuk cek blur")) { openBgTest() }
         )
         ui.section(Lang.tr("Keyboard"))
         ui.card(

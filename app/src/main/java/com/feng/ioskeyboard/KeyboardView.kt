@@ -86,6 +86,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     var barHidden = false
         set(v) { if (field != v) { field = v; requestApplyInsets() } }
     var blurActive = false
+    /** Dipanggil setiap tinggi bar sistem berubah, agar warna bar bawah diterapkan ulang. */
+    var onInsetsChanged: (() -> Unit)? = null
         set(v) { if (field != v) { field = v; invalidate() } }
     var showReturnArrow = true
     var returnLabel = ""
@@ -298,9 +300,10 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun materialRgb(): Int = cBgRes or (0xFF shl 24)
     private fun materialColor(): Int = (cBgRes and 0x00FFFFFF) or ((Color.alpha(cBgRes) * opacity / 100) shl 24)
 
+    /** Warna bar navigasi: bila latar kaca aktif, bar dibuat transparan supaya latar (dan blur) keyboard menerus ke bawah tanpa strip. */
     fun bgColor(): Int {
         if (!glassOn()) return cBg
-        return if (bottomInset > 0) Color.TRANSPARENT else materialColor()
+        return Color.TRANSPARENT
     }
     fun isLight(): Boolean = light
 
@@ -669,6 +672,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         // bila bar sistem disembunyikan, sisakan jarak kecil untuk gestur
         val pad = if (barHidden) maxOf(b, (8f * resources.displayMetrics.density).toInt()) else b
         if (pad != bottomInset) { bottomInset = pad; requestLayout() }
+        onInsetsChanged?.invoke()
         return i
     }
 

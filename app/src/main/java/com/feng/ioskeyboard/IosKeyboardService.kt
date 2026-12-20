@@ -222,6 +222,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             return Guard.blockedView(this, false) { requestHideSelf(0) }
         }
         kv = KeyboardView(this, this)
+        kv.onInsetsChanged = { applyNavBar() }
         window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window?.window?.setFormat(PixelFormat.TRANSLUCENT)
         applyPrefs()
@@ -230,7 +231,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onEvaluateFullscreenMode() = false
 
-    override fun onWindowShown() { super.onWindowShown(); applyMaterial(); applyImeBar() }
+    override fun onWindowShown() { super.onWindowShown(); applyMaterial(); applyImeBar(); applyNavBar() }
 
     private var navHider: android.view.ViewTreeObserver.OnPreDrawListener? = null
 
@@ -310,18 +311,26 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         if (::kv.isInitialized) kv.loadPrefs()
         applyMaterial()
         applyImeBar()
+        applyNavBar()
+    }
+
+    /** Bar navigasi bawah: transparan saat kaca aktif (menyatu dengan latar keyboard), selain itu solid sesuai tema. */
+    @Suppress("DEPRECATION")
+    private fun applyNavBar() {
         try {
             val w = window?.window ?: return
+            val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
             val follow = pf.getBoolean("nav_follow", true)
             val isLight = ::kv.isInitialized && kv.isLight()
             val col = if (follow && ::kv.isInitialized) kv.bgColor() else (if (isLight) Color.WHITE else Color.BLACK)
             w.navigationBarColor = col
             if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
-            if (Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = col
+            if (Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = Color.TRANSPARENT
             if (Build.VERSION.SDK_INT >= 26) {
                 val f = w.decorView.systemUiVisibility
-                w.decorView.systemUiVisibility = if (isLight) f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                val nf = if (isLight) f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
                     else f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                if (nf != f) w.decorView.systemUiVisibility = nf
             }
         } catch (_: Exception) {}
     }
