@@ -289,18 +289,22 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             if (lp.layoutInDisplayCutoutMode != m) { lp.layoutInDisplayCutoutMode = m; w.attributes = lp }
         } catch (_: Exception) {}
         var blur = false
-        if (Build.VERSION.SDK_INT >= 31) try {
-            blur = kv.glassOn() && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
+        var drawn = false
+        try {
+            val glass = kv.glassOn()
+            blur = glass && Build.VERSION.SDK_INT >= 31 &&
+                (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
             val r = kv.cornerPx()
-            // radius harus seragam agar area blur ikut membulat
-            val gd = GradientDrawable().apply {
-                setColor(if (blur) 0x01000000 else Color.TRANSPARENT)
-                cornerRadius = r
-            }
+            // Latar kaca digambar oleh JENDELA (bukan view) supaya area bar navigasi di bawah keyboard
+            // mendapat warna dan keburaman yang persis sama dengan badan keyboard.
+            val md = if (glass) kv.materialDrawable() else null
+            val bg: android.graphics.drawable.Drawable = md ?: ColorDrawable(Color.TRANSPARENT)
+            drawn = md != null
             // dilebarkan ke bawah supaya sudut bawah tidak membulat (hanya sudut atas)
-            w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(gd, 0, 0, 0, -(r * 3).toInt()))
-            w.setBackgroundBlurRadius(if (blur) (32 * resources.displayMetrics.density).toInt() else 0)
-        } catch (_: Exception) { blur = false }
+            w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(bg, 0, 0, 0, -(r * 3).toInt()))
+            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(if (blur) (32 * resources.displayMetrics.density).toInt() else 0)
+        } catch (_: Exception) { blur = false; drawn = false }
+        kv.windowBg = drawn
         kv.blurActive = blur
     }
 

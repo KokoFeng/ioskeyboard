@@ -26,6 +26,10 @@ class SetupActivity : Activity() {
                 blocked = true
                 startActivity(Intent(this, OnboardingActivity::class.java)); finish(); return
             }
+            if (!Account.unlocked) {
+                blocked = true
+                startActivity(Intent(this, AccountActivity::class.java)); finish(); return
+            }
             CrashReporter.showIfAny(this)
         }
         build(page, pf)
@@ -229,12 +233,25 @@ class SetupActivity : Activity() {
             ui.sliderRow(Lang.tr("Kemiringan huruf nama"), pf, "name_skew", -30, 30, 0, "°"),
             ui.sliderRow(Lang.tr("Putar nama di spasi"), pf, "name_rot", -30, 30, 0, "°")
         )
+        ui.section(Lang.tr("Akun"))
+        ui.card(ui.actionRow(Lang.tr("Kunci sekarang"), ui.pal.accent) {
+            Account.unlocked = false
+            startActivity(Intent(this, AccountActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            finishAffinity()
+        })
+        ui.footer(Lang.tr("Masuk sebagai %s").format(Account.username(this)))
         ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
     }
 
     private fun openSupport() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupportConfig.URL))) }
         catch (_: Exception) { android.widget.Toast.makeText(this, Lang.tr("Tidak bisa membuka tautan"), android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onDestroy() {
+        // keluar dari halaman utama = aplikasi terkunci lagi
+        if (!blocked && isFinishing && intent.getStringExtra("page") == null) Account.unlocked = false
+        super.onDestroy()
     }
 
     override fun onRestart() {

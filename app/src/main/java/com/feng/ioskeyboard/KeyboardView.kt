@@ -297,6 +297,20 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         bgDrawable = try { tc.getDrawable(R.drawable.keyboard_background)?.mutate() } catch (_: Exception) { null }
     }
 
+    /** true = latar kaca digambar oleh jendela keyboard (juga di bawah bar navigasi), jadi view tidak menggambar latar sendiri. */
+    var windowBg = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /** Salinan latar kaca (warna + keburaman sesuai pengaturan) untuk dipasang sebagai latar jendela keyboard. */
+    fun materialDrawable(): android.graphics.drawable.Drawable? {
+        if (!glassOn()) return null
+        val d = try { bgDrawable?.constantState?.newDrawable()?.mutate() } catch (_: Exception) { null }
+        if (d != null) { d.alpha = 255 * opacity / 100; return d }
+        return android.graphics.drawable.GradientDrawable().apply {
+            setColor(materialColor()); cornerRadius = cornerPx()
+        }
+    }
+
     private fun materialRgb(): Int = cBgRes or (0xFF shl 24)
     private fun materialColor(): Int = (cBgRes and 0x00FFFFFF) or ((Color.alpha(cBgRes) * opacity / 100) shl 24)
 
@@ -718,7 +732,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     override fun onDraw(c: Canvas) {
         syncGeometry()
         val s = scale
-        drawBackground(c)
+        if (!windowBg) drawBackground(c)
 
         val oh = oneHand != 0 && !land
         if (oh) { c.save(); c.translate(oneOff(), 0f); c.scale(ONE_F, 1f) }

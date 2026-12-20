@@ -1,0 +1,294 @@
+package com.feng.ioskeyboard
+
+import android.animation.ObjectAnimator
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/**
+ * Layar akun ala lembar "Apple Account Password": buat akun (nama pengguna + satu pertanyaan keamanan,
+ * lalu password), masuk, dan lupa password (jawab pertanyaan keamanan, lalu buat password baru).
+ */
+@Suppress("DEPRECATION")
+class AccountActivity : Activity() {
+    private enum class Mode { CREATE1, CREATE2, LOGIN, FORGOT, RESET }
+
+    private var mode = Mode.LOGIN
+    private lateinit var pal: Palette
+    private var blocked = false
+    private var cUser = ""
+    private var cQ = ""
+    private var cA = ""
+
+    private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
+
+    /** Ikon bulat biru dengan huruf i. */
+    private class InfoIcon(c: android.content.Context, private val color: Int) : View(c) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(context.dp(20f).toInt(), context.dp(20f).toInt())
+        override fun onDraw(c: Canvas) {
+            val r = width / 2f
+            p.color = color; c.drawCircle(r, r, r, p)
+            p.color = Color.WHITE; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.DEFAULT_BOLD; p.textSize = height * 0.68f
+            c.drawText("i", r, r + p.textSize * 0.35f, p)
+        }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        Lang.load(this)
+        if (Guard.blockIfTampered(this)) { blocked = true; return }
+        pal = palette()
+        mode = if (Account.exists(this)) Mode.LOGIN else Mode.CREATE1
+        render()
+    }
+
+    private fun backdrop() = if (pal.dark) 0xFF111113.toInt() else 0xFF8E8E93.toInt()
+
+    private fun render() {
+        window.statusBarColor = backdrop()
+        window.navigationBarColor = pal.card
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !pal.dark) {
+            val d = window.decorView
+            d.systemUiVisibility = d.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        val root = FrameLayout(this).apply { setBackgroundColor(backdrop()) }
+        val r = dp(38f).toFloat()
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply { setColor(pal.card); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            setPadding(dp(28f), dp(34f), dp(28f), dp(24f))
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false
+            addView(sheet, android.view.ViewGroup.LayoutParams(-1, -2))
+        }
+        root.addView(scroll, FrameLayout.LayoutParams(-1, -1).apply { topMargin = dp(64f) })
+        root.setOnApplyWindowInsetsListener { v, i ->
+            v.setPadding(0, i.systemWindowInsetTop, 0, 0)
+            sheet.setPadding(dp(28f), dp(34f), dp(28f), dp(24f) + i.systemWindowInsetBottom); i
+        }
+        when (mode) {
+            Mode.CREATE1 -> createStep1(sheet)
+            Mode.CREATE2 -> createStep2(sheet)
+            Mode.LOGIN -> login(sheet)
+            Mode.FORGOT -> forgot(sheet)
+            Mode.RESET -> reset(sheet)
+        }
+        if (Lang.rtl) root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        setContentView(root)
+    }
+
+    // ---------- komponen ----------
+    private fun titleView(t: String, sub: String?, subBold: Boolean = false): List<View> {
+        val l = ArrayList<View>()
+        l.add(TextView(this).apply { text = t; textSize = 25f; setTextColor(pal.text); typeface = Fonts.heavy(context) })
+        if (sub != null) l.add(TextView(this).apply {
+            text = sub; textSize = 17f; setTextColor(pal.sub); typeface = Fonts.main(context); setLineSpacing(0f, 1.08f)
+            setPadding(0, dp(6f), 0, 0)
+        })
+        return l
+    }
+
+    private fun addHeader(sheet: LinearLayout, t: String, sub: String?) {
+        titleView(t, sub).forEach { sheet.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+    }
+
+    private fun group(vararg rows: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = GradientDrawable().apply { setColor(if (pal.dark) 0xFF2C2C2E.toInt() else 0xFFF2F2F7.toInt()); cornerRadius = dp(22f).toFloat() }
+        clipToOutline = true
+        rows.forEachIndexed { i, v ->
+            if (i > 0) addView(View(context).apply { setBackgroundColor(pal.sep) }, LinearLayout.LayoutParams(-1, 1).apply { leftMargin = dp(18f); rightMargin = dp(18f) })
+            addView(v, LinearLayout.LayoutParams(-1, -2))
+        }
+    }
+
+    private fun input(hint: String, value: String = "", type: Int = InputType.TYPE_CLASS_TEXT): EditText = EditText(this).apply {
+        this.hint = hint; setText(value); inputType = type; setSingleLine(true)
+        setHintTextColor(pal.sub); setTextColor(pal.text); textSize = 17f; typeface = Fonts.main(context)
+        background = null; setPadding(dp(18f), dp(17f), dp(18f), dp(17f))
+    }
+
+    private fun pw(hint: String) = input(hint, "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+
+    private fun errView(): TextView = TextView(this).apply {
+        textSize = 14f; setTextColor(pal.red); visibility = View.GONE; setPadding(dp(6f), dp(10f), dp(6f), 0)
+    }
+
+    private fun showErr(e: TextView, g: View, msg: String) {
+        e.text = msg; e.visibility = View.VISIBLE
+        ObjectAnimator.ofFloat(g, "translationX", 0f, -dp(14f).toFloat(), dp(14f).toFloat(), -dp(10f).toFloat(), dp(10f).toFloat(), -dp(5f).toFloat(), dp(5f).toFloat(), 0f)
+            .setDuration(380).start()
+    }
+
+    private fun pill(t: String, primary: Boolean, action: () -> Unit): TextView = TextView(this).apply {
+        text = t; textSize = 17f; gravity = Gravity.CENTER; typeface = Fonts.medium(context)
+        setTextColor(if (primary) Color.WHITE else pal.text)
+        background = GradientDrawable().apply {
+            setColor(if (primary) pal.accent else (if (pal.dark) 0xFF2C2C2E.toInt() else 0xFFF2F2F7.toInt()))
+            cornerRadius = dp(30f).toFloat()
+        }
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> v.alpha = 0.65f
+                MotionEvent.ACTION_UP -> { v.alpha = 1f; action() }
+                MotionEvent.ACTION_CANCEL -> v.alpha = 1f
+            }
+            true
+        }
+    }
+
+    private fun addButtons(sheet: LinearLayout, main: String, mainAction: () -> Unit, cancel: String, cancelAction: () -> Unit) {
+        sheet.addView(View(this), LinearLayout.LayoutParams(-1, 0, 1f)) // dorong tombol ke bawah
+        sheet.addView(pill(main, true, mainAction), LinearLayout.LayoutParams(-1, dp(58f)).apply { topMargin = dp(26f) })
+        sheet.addView(pill(cancel, false, cancelAction), LinearLayout.LayoutParams(-1, dp(58f)).apply { topMargin = dp(12f) })
+    }
+
+    private fun goMain() {
+        Account.unlocked = true
+        startActivity(Intent(this, SetupActivity::class.java))
+        finish()
+    }
+
+    private fun lockMsg() = Lang.tr("Terlalu banyak percobaan. Coba lagi dalam %d detik.").format(Account.lockLeft())
+
+    // ---------- buat akun ----------
+    private val presetQ = arrayOf(
+        "Siapa nama hewan peliharaan pertamamu?", "Di kota mana kamu dilahirkan?", "Siapa nama sahabat masa kecilmu?",
+        "Apa nama sekolah dasarmu?", "Apa makanan favoritmu?")
+
+    private fun createStep1(sheet: LinearLayout) {
+        addHeader(sheet, Lang.tr("Buat Akun KeyOS"),
+            Lang.tr("Pilih nama pengguna dan satu pertanyaan keamanan. Pertanyaan ini akan ditanyakan jika kamu lupa password."))
+        val user = input(Lang.tr("Nama pengguna"), cUser)
+        val qRow = TextView(this).apply {
+            text = if (cQ.isEmpty()) Lang.tr("Pilih pertanyaan keamanan") else cQ
+            textSize = 17f; setTextColor(if (cQ.isEmpty()) pal.sub else pal.text); typeface = Fonts.main(context)
+            setPadding(dp(18f), dp(17f), dp(18f), dp(17f))
+        }
+        qRow.setOnClickListener {
+            cUser = user.text.toString()
+            val items = Array(presetQ.size + 1) { i -> if (i < presetQ.size) Lang.tr(presetQ[i]) else Lang.tr("Tulis pertanyaan sendiri…") }
+            AlertDialog.Builder(this).setTitle(Lang.tr("Pertanyaan keamanan")).setItems(items) { _, i ->
+                if (i < presetQ.size) { cQ = items[i]; render() }
+                else {
+                    val et = EditText(this).apply { hint = Lang.tr("Pertanyaanmu"); setSingleLine(true) }
+                    AlertDialog.Builder(this).setTitle(Lang.tr("Pertanyaan sendiri")).setView(et)
+                        .setPositiveButton("OK") { _, _ -> cQ = et.text.toString().trim(); render() }
+                        .setNegativeButton(Lang.tr("Batal"), null).show()
+                }
+            }.show()
+        }
+        val ans = input(Lang.tr("Jawaban"), cA)
+        val g = group(user, qRow, ans)
+        sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
+        val err = errView(); sheet.addView(err)
+        addButtons(sheet, Lang.tr("Lanjut"), {
+            val u = user.text.toString().trim(); val a = ans.text.toString().trim()
+            cUser = u; cA = a
+            when {
+                u.length < 3 -> showErr(err, g, Lang.tr("Nama pengguna minimal 3 karakter."))
+                cQ.isBlank() -> showErr(err, g, Lang.tr("Pilih atau tulis satu pertanyaan keamanan."))
+                a.isEmpty() -> showErr(err, g, Lang.tr("Jawab pertanyaan keamanan dulu."))
+                else -> { mode = Mode.CREATE2; render() }
+            }
+        }, Lang.tr("Batal")) { finishAffinity() }
+    }
+
+    private fun createStep2(sheet: LinearLayout) {
+        addHeader(sheet, Lang.tr("Buat Password"), Lang.tr("Password minimal 6 karakter."))
+        val p1 = pw(Lang.tr("Password")); val p2 = pw(Lang.tr("Ulangi password"))
+        val g = group(p1, p2)
+        sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
+        val err = errView(); sheet.addView(err)
+        addButtons(sheet, Lang.tr("Buat Akun"), {
+            val a = p1.text.toString(); val b = p2.text.toString()
+            when {
+                a.length < 6 -> showErr(err, g, Lang.tr("Password minimal 6 karakter."))
+                a != b -> showErr(err, g, Lang.tr("Kedua password tidak sama."))
+                else -> { Account.create(this, cUser, cQ, cA, a); goMain() }
+            }
+        }, Lang.tr("Kembali")) { mode = Mode.CREATE1; render() }
+    }
+
+    // ---------- masuk ----------
+    private fun login(sheet: LinearLayout) {
+        addHeader(sheet, Lang.tr("Password Akun KeyOS"), Lang.tr("Masukkan password akun KeyOS untuk melanjutkan."))
+        val user = input(Lang.tr("Nama pengguna"), Account.username(this))
+        val pass = pw(Lang.tr("Password"))
+        val g = group(user, pass)
+        sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
+        val err = errView(); sheet.addView(err)
+        val forgot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4f), dp(18f), dp(4f), dp(4f))
+            addView(InfoIcon(context, pal.accent))
+            addView(TextView(context).apply { text = Lang.tr("Lupa Password"); textSize = 17f; setTextColor(pal.accent); setPadding(dp(10f), 0, 0, 0) })
+            setOnClickListener { mode = Mode.FORGOT; render() }
+        }
+        sheet.addView(forgot, LinearLayout.LayoutParams(-2, -2))
+        addButtons(sheet, Lang.tr("Masuk"), {
+            if (Account.lockLeft() > 0) showErr(err, g, lockMsg())
+            else if (Account.checkPassword(this, user.text.toString(), pass.text.toString())) goMain()
+            else showErr(err, g, if (Account.lockLeft() > 0) lockMsg() else Lang.tr("Nama pengguna atau password salah."))
+        }, Lang.tr("Batal")) { finishAffinity() }
+    }
+
+    // ---------- lupa password ----------
+    private fun forgot(sheet: LinearLayout) {
+        addHeader(sheet, Lang.tr("Lupa Password"), Lang.tr("Jawab pertanyaan keamanan yang kamu buat saat membuat akun."))
+        sheet.addView(TextView(this).apply {
+            text = Account.question(context); textSize = 19f; setTextColor(pal.text); typeface = Fonts.medium(context)
+            setPadding(dp(2f), dp(22f), dp(2f), 0)
+        })
+        val ans = input(Lang.tr("Jawaban"))
+        val g = group(ans)
+        sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16f) })
+        val err = errView(); sheet.addView(err)
+        addButtons(sheet, Lang.tr("Lanjut"), {
+            if (Account.lockLeft() > 0) showErr(err, g, lockMsg())
+            else if (Account.checkAnswer(this, ans.text.toString())) { mode = Mode.RESET; render() }
+            else showErr(err, g, if (Account.lockLeft() > 0) lockMsg() else Lang.tr("Jawaban salah."))
+        }, Lang.tr("Kembali")) { mode = Mode.LOGIN; render() }
+    }
+
+    private fun reset(sheet: LinearLayout) {
+        addHeader(sheet, Lang.tr("Password Baru"), Lang.tr("Buat password baru, minimal 6 karakter."))
+        val p1 = pw(Lang.tr("Password baru")); val p2 = pw(Lang.tr("Ulangi password"))
+        val g = group(p1, p2)
+        sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
+        val err = errView(); sheet.addView(err)
+        addButtons(sheet, Lang.tr("Simpan"), {
+            val a = p1.text.toString(); val b = p2.text.toString()
+            when {
+                a.length < 6 -> showErr(err, g, Lang.tr("Password minimal 6 karakter."))
+                a != b -> showErr(err, g, Lang.tr("Kedua password tidak sama."))
+                else -> { Account.setPassword(this, a); goMain() }
+            }
+        }, Lang.tr("Batal")) { mode = Mode.LOGIN; render() }
+    }
+
+    override fun onBackPressed() {
+        when (mode) {
+            Mode.CREATE2 -> { mode = Mode.CREATE1; render() }
+            Mode.FORGOT, Mode.RESET -> { mode = Mode.LOGIN; render() }
+            else -> finishAffinity()
+        }
+    }
+}
