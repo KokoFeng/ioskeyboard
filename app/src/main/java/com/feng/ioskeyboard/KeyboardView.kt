@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -50,6 +51,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         fun onClipImage(f: File)
         fun onCombine(a: String, b: String)
         fun onScan()
+        fun onSwipe(words: List<String>, shift: Int)
     }
 
     // ---------- warna (tema) ----------
@@ -86,9 +88,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     var barHidden = false
         set(v) { if (field != v) { field = v; requestApplyInsets() } }
     var blurActive = false
+        set(v) { if (field != v) { field = v; invalidate() } }
     /** Dipanggil setiap tinggi bar sistem berubah, agar warna bar bawah diterapkan ulang. */
     var onInsetsChanged: (() -> Unit)? = null
-        set(v) { if (field != v) { field = v; invalidate() } }
     var showReturnArrow = true
     var returnLabel = ""
     var probs: Map<Char, Float> = emptyMap()
@@ -752,6 +754,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             val k = down.valueAt(i)
             if (k.kind == K_LETTER && page < 3) drawPopup(c, k)
         }
+        if (swiping) drawTrail(c)
         if (!capturing) {
             if (menuOpen) drawMenu(c)
             drawPinZone(c)
@@ -1517,12 +1520,94 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         return best
     }
 
-    private fun tap(k: Int = KeySounds.STD) {
+    private fun tap(k: Int = KeySounds.STD, hk: Int = Haptic.LETTER) {
         val now = SystemClock.uptimeMillis()
         if (lastTapAt != 0L) { val g = (now - lastTapAt).coerceAtMost(600L).toFloat(); tapGap = tapGap * 0.7f + g * 0.3f }
         lastTapAt = now
-        if (prefs.getBoolean("haptic", true)) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        if (prefs.getBoolean("haptic", true)) {
+            if (prefs.getBoolean("haptic_adaptive", true)) Haptic.play(context, hk, prefs.getInt("haptic_level", 1))
+            else performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
         sounds.play(k)
+    }
+
+    /** Jenis getar menurut tombol. */
+    private fun hapticFor(k: Key): Int = when (k.code) {
+        DEL -> Haptic.DEL
+        SPACE -> Haptic.SPACE
+        RET -> Haptic.ENTER
+        SHIFT -> Haptic.SHIFT
+        NUM, ABC, SYM, EMOJI, GLOBE, MIC, SCAN -> Haptic.FUNC
+        else -> if (k.kind == K_LETTER && k.label.isNotEmpty() && !k.label[0].isLetterOrDigit()) Haptic.PUNCT else Haptic.LETTER
+    }
+
+    // ---------- QuickPath (ketik dengan menggeser jari) ----------
+    var predictor: Predictor? = null
+    private var swipeCand = false
+    private var swiping = false
+    private var swipePid = -1
+    private val swipePts = ArrayList<FloatArray>()
+    private var swipeLen = 0f
+    private val swipeKeys = HashSet<String>()
+    private val pTrail = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private val trailPath = Path()
+
+    private fun swipeOn() = prefs.getBoolean("quickpath", true) && predictor != null
+
+    private fun addSwipePt(x: Float, y: Float) {
+        val last = swipePts.last()
+        val d = hypot(x - last[0], y - last[1])
+        if (d < 3f) return
+        swipePts.add(floatArrayOf(x, y)); swipeLen += d
+        if (!swiping) {
+            val k = find(x * scale, y * scale)
+            if (k != null && k.kind == K_LETTER) swipeKeys.add(k.label)
+            if (swipeLen > 150f || swipeKeys.size >= 3) startSwipe()
+        }
+    }
+
+    private fun trackSwipe(e: MotionEvent, pi: Int): Boolean {
+        val s = scale
+        for (h in 0 until e.historySize) addSwipePt(e.getHistoricalX(pi, h) / s, e.getHistoricalY(pi, h) / s)
+        addSwipePt(e.getX(pi) / s, e.getY(pi) / s)
+        if (swiping) invalidate()
+        return swiping
+    }
+
+    private fun startSwipe() {
+        swiping = true; swipeCand = false
+        handler.removeCallbacks(accentRunnable)
+        val k = down.get(swipePid)
+        down.remove(swipePid)
+        if (k != null) invalidateKey(k)
+        invalidate()
+    }
+
+    private fun endSwipe() {
+        swiping = false; swipeCand = false
+        val pts = ArrayList(swipePts); swipePts.clear()
+        invalidate()
+        val pred = predictor
+        if (pred == null || pts.size < 3) return
+        val centers = HashMap<Char, FloatArray>()
+        var kw = 88f
+        for (k in keys()) if (k.kind == K_LETTER && k.label.length == 1) {
+            centers[k.label[0].lowercaseChar()] = floatArrayOf(k.x + k.w / 2, k.y + k.h / 2); kw = k.w
+        }
+        val words = Swipe.decode(pred, centers, kw, pts)
+        if (words.isNotEmpty()) l.onSwipe(words, shift)
+        if (shift == 1) { shift = 0; l.onShiftChange(0) }
+    }
+
+    private fun drawTrail(c: Canvas) {
+        if (swipePts.size < 2) return
+        trailPath.reset()
+        trailPath.moveTo(swipePts[0][0], swipePts[0][1])
+        for (i in 1 until swipePts.size) trailPath.lineTo(swipePts[i][0], swipePts[i][1])
+        pTrail.strokeWidth = 22f; pTrail.color = (cBlue and 0x00FFFFFF) or 0x55000000
+        c.drawPath(trailPath, pTrail)
+        pTrail.strokeWidth = 9f; pTrail.color = (cBlue and 0x00FFFFFF) or 0xCC000000.toInt()
+        c.drawPath(trailPath, pTrail)
     }
 
     private fun soundFor(k: Key) = when (k.code) { DEL -> KeySounds.DEL; SPACE -> KeySounds.SPACE; RET -> KeySounds.RET; else -> KeySounds.STD }
@@ -1658,9 +1743,15 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                     }
                     return true
                 }
+                if (swiping) return true
                 val k = find(x, y) ?: return true
                 down.put(id, k)
-                tap(soundFor(k))
+                tap(soundFor(k), hapticFor(k))
+                if (k.kind == K_LETTER && page == 0 && !searchMode && e.pointerCount == 1 && swipeOn()) {
+                    swipeCand = true; swiping = false; swipePid = id
+                    swipePts.clear(); swipePts.add(floatArrayOf(x / s, y / s)); swipeLen = 0f
+                    swipeKeys.clear(); swipeKeys.add(k.label)
+                } else swipeCand = false
                 if (k.kind == K_LETTER && !searchMode && (page == 0 || page == 1) && altsFor(k.label).isNotEmpty()) {
                     accentPid = id; accentKey = k
                     handler.postDelayed(accentRunnable, 380)
@@ -1677,6 +1768,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             MotionEvent.ACTION_MOVE -> {
                 for (i in 0 until e.pointerCount) {
                     val pid = e.getPointerId(i)
+                    if (pid == swipePid && (swipeCand || swiping)) { if (trackSwipe(e, i)) continue }
                     val old = down.get(pid) ?: continue
                     val x = e.getX(i); val y = e.getY(i)
                     if (cursorMode && old.code == SPACE) {
@@ -1691,6 +1783,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (swiping && id == swipePid) { endSwipe(); return true }
+                if (id == swipePid) swipeCand = false
                 val k = down.get(id)
                 if (k != null) {
                     down.remove(id)
@@ -1703,7 +1797,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             }
             MotionEvent.ACTION_CANCEL -> {
                 handler.removeCallbacks(repeatRunnable); handler.removeCallbacks(spaceLong); handler.removeCallbacks(globeLong); handler.removeCallbacks(pinLong); handler.removeCallbacks(accentRunnable)
-                repeating = null; down.clear(); cursorMode = false; invalidate()
+                repeating = null; down.clear(); cursorMode = false
+                swipeCand = false; swiping = false; swipePts.clear()
+                invalidate()
             }
         }
         return true

@@ -13,6 +13,54 @@ class Predictor(words: List<String>) {
         words.forEachIndexed { i, w -> putIfAbsent(w.lowercase(), i) }
     }
     private val learned = HashMap<String, Int>()
+
+    /** Kata untuk QuickPath: dikelompokkan menurut (huruf awal, huruf akhir) tanpa aksen. */
+    class SW(val word: String, val base: String, val rank: Int)
+    private val ends = HashMap<Int, ArrayList<SW>>()
+
+    private fun baseOf(w: String): String {
+        if (w.any { it.code > 0x24F }) return w // bukan Latin (Rusia/Arab): apa adanya
+        val n = java.text.Normalizer.normalize(w, java.text.Normalizer.Form.NFD)
+        return n.replace(Regex("\\p{M}+"), "")
+    }
+
+    init {
+        val seen = HashSet<String>()
+        words.forEachIndexed { i, raw ->
+            val w = raw.lowercase()
+            if (w.length >= 2 && seen.add(w)) {
+                val b = baseOf(w)
+                if (b.length >= 2 && b.all { it.isLetter() }) ends.getOrPut(b[0].code * 65536 + b.last().code) { ArrayList() }.add(SW(w, b, i))
+            }
+        }
+    }
+
+    /** Kata kandidat QuickPath untuk pasangan huruf awal/akhir (ditambah kata yang dipelajari). */
+    fun swipeWords(a: Char, b: Char): List<SW> {
+        val l = ends[a.code * 65536 + b.code]
+        val out = ArrayList<SW>(l ?: emptyList())
+        for ((w, c) in learned) {
+            if (w.length >= 2 && w[0] == a && w.last() == b && w.all { it.isLetter() } && out.none { it.word == w }) out.add(SW(w, w, 50000 - c * 100))
+        }
+        return out
+    }
+
+    // ---- multibahasa: bahasa tiap kata + bahasa konteks (kata terakhir yang jelas bahasanya) ----
+    private val wordLang = HashMap<String, Int>()
+    @Volatile var ctxLang = -1
+
+    /** Catat bahasa tiap kata; kata yang ada di lebih dari satu bahasa dianggap ambigu (-2). */
+    fun setLangs(lists: List<List<String>>) {
+        lists.forEachIndexed { li, l ->
+            for (raw in l) {
+                val w = raw.lowercase()
+                val old = wordLang[w]
+                if (old == null) wordLang[w] = li else if (old != li) wordLang[w] = -2
+            }
+        }
+    }
+
+    fun langOf(word: String): Int = wordLang[word.lowercase()] ?: -1
     private val bigram = HashMap<String, HashMap<String, Int>>()
 
     @Volatile var dirty = false
@@ -34,8 +82,13 @@ class Predictor(words: List<String>) {
         return lo
     }
 
-    private fun score(w: String): Int =
-        (rank[w] ?: 50000) - (learned[w] ?: 0) * 4000
+    private fun score(w: String): Int {
+        var sc = (rank[w] ?: 50000) - (learned[w] ?: 0) * 4000
+        // kata dari bahasa lain sedikit turun bila konteks jelas satu bahasa
+        val cl = ctxLang
+        if (cl >= 0) { val l = wordLang[w]; if (l != null && l >= 0 && l != cl) sc += 1500 }
+        return sc
+    }
 
     /** Saran kata untuk prefix yang sedang diketik. */
     fun suggest(prefix: String, prev: String?, max: Int = 3): List<String> {

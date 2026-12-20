@@ -244,11 +244,19 @@ class Screen(private val act: Activity, val pal: Palette) {
     private fun lpH(top: Float = 0f, side: Float = 16f) =
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(top).toInt(); leftMargin = ctx.dp(side).toInt(); rightMargin = ctx.dp(side).toInt() }
 
-    fun title(t: String, sub: String? = null) {
+    fun title(t: String, sub: String? = null, trailing: View? = null) {
         navTitle.text = t
-        list.addView(TextView(ctx).apply {
+        val tv = TextView(ctx).apply {
             text = t; setTextColor(pal.text); textSize = 34f; typeface = Fonts.heavy(ctx)
-        }, lpH(6f, 20f))
+        }
+        if (trailing == null) list.addView(tv, lpH(6f, 20f))
+        else {
+            val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            val w = trailing.layoutParams?.width ?: -2; val h = trailing.layoutParams?.height ?: -2
+            row.addView(trailing, LinearLayout.LayoutParams(w, h).apply { leftMargin = ctx.dp(12f).toInt() })
+            list.addView(row, lpH(6f, 20f))
+        }
         if (sub != null) list.addView(TextView(ctx).apply { text = sub; setTextColor(pal.sub); textSize = 15f }, lpH(2f, 20f))
     }
 
@@ -389,6 +397,17 @@ class Screen(private val act: Activity, val pal: Palette) {
         r.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
         if (selected) r.addView(CheckMark(ctx, pal.accent))
         pressable(r, action)
+        return r
+    }
+
+    /** Baris informasi (tanpa panah): judul di kiri, nilai di kanan. */
+    fun infoRow(t: String, v: String): View {
+        val r = rowBase()
+        r.addView(label(t), LinearLayout.LayoutParams(-2, -2))
+        r.addView(TextView(ctx).apply {
+            text = v; setTextColor(pal.sub); textSize = 15f; maxLines = 3
+            ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.END
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = ctx.dp(16f).toInt() })
         return r
     }
 

@@ -34,6 +34,7 @@ class AccountActivity : Activity() {
     private var cUser = ""
     private var cQ = ""
     private var cA = ""
+    private var pendingAvatar: android.graphics.Bitmap? = null
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
 
@@ -105,6 +106,29 @@ class AccountActivity : Activity() {
         return l
     }
 
+    /** Foto profil bulat di tengah lembar (ketuk untuk memilih bila pickable). */
+    private fun addAvatar(sheet: LinearLayout, sizeDp: Float, bmp: android.graphics.Bitmap?, pickable: Boolean) {
+        val iv = Avatar.view(this, sizeDp)
+        Avatar.show(iv, bmp)
+        if (pickable) iv.setOnClickListener { Avatar.pick(this, 21) }
+        sheet.addView(iv, LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        if (pickable) sheet.addView(TextView(this).apply {
+            text = Lang.tr(if (bmp == null) "Tambah foto" else "Ubah foto"); textSize = 15f; setTextColor(pal.accent)
+            gravity = Gravity.CENTER; setPadding(0, dp(8f), 0, dp(14f))
+            setOnClickListener { Avatar.pick(this@AccountActivity, 21) }
+        }, LinearLayout.LayoutParams(-1, -2))
+        else sheet.addView(View(this), LinearLayout.LayoutParams(-1, dp(14f)))
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req == 21 && res == RESULT_OK) {
+            val u = data?.data ?: return
+            val b = Avatar.decodeSquare(this, u)
+            if (b != null) { pendingAvatar = b; render() }
+        }
+    }
+
     private fun addHeader(sheet: LinearLayout, t: String, sub: String?) {
         titleView(t, sub).forEach { sheet.addView(it, LinearLayout.LayoutParams(-1, -2)) }
     }
@@ -174,6 +198,7 @@ class AccountActivity : Activity() {
         "Apa nama sekolah dasarmu?", "Apa makanan favoritmu?")
 
     private fun createStep1(sheet: LinearLayout) {
+        addAvatar(sheet, 84f, pendingAvatar, true)
         addHeader(sheet, Lang.tr("Buat Akun KeyOS"),
             Lang.tr("Pilih nama pengguna dan satu pertanyaan keamanan. Pertanyaan ini akan ditanyakan jika kamu lupa password."))
         val user = input(Lang.tr("Nama pengguna"), cUser)
@@ -222,13 +247,14 @@ class AccountActivity : Activity() {
             when {
                 a.length < 6 -> showErr(err, g, Lang.tr("Password minimal 6 karakter."))
                 a != b -> showErr(err, g, Lang.tr("Kedua password tidak sama."))
-                else -> { Account.create(this, cUser, cQ, cA, a); goMain() }
+                else -> { Account.create(this, cUser, cQ, cA, a); pendingAvatar?.let { Avatar.saveBitmap(this, it) }; goMain() }
             }
         }, Lang.tr("Kembali")) { mode = Mode.CREATE1; render() }
     }
 
     // ---------- masuk ----------
     private fun login(sheet: LinearLayout) {
+        if (Avatar.exists(this)) addAvatar(sheet, 76f, Avatar.load(this), false)
         addHeader(sheet, Lang.tr("Password Akun KeyOS"), Lang.tr("Masukkan password akun KeyOS untuk melanjutkan."))
         val user = input(Lang.tr("Nama pengguna"), Account.username(this))
         val pass = pw(Lang.tr("Password"))

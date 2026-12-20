@@ -144,7 +144,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onClipText(s: String) {
-        combinePair = null
+        combinePair = null; swipeAlts = null; snipTok.setLength(0)
         val ic = currentInputConnection ?: return
         lastOwnEdit = SystemClock.uptimeMillis()
         started = true
@@ -166,22 +166,48 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         InputConnectionCompat.commitContent(ic, ei, info, flags, null)
     }
 
+    private var predSig = ""
+    private var multi = true
+
     private fun loadPredictor() {
         val lang = Langs.cur(this)
+        multi = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("multilang", true)
+        val mask = Langs.mask(this)
+        val sig = "$lang|$multi|$mask"
+        if (sig == predSig) return
+        predSig = sig
+        val en = Langs.enabled(this)
+        val isMulti = multi
         Thread {
             val files = Langs.FILES
             val lists = files.map { readWords(it) }
-            // bahasa terpilih diutamakan; bahasa lain tetap dikenali (tidak dianggap salah ketik)
-            val order = listOf(lang) + Langs.NAMES.indices.filter { it != lang }
-            val p = Predictor(order.flatMap { lists[it] })
+            val flat: List<String>
+            if (isMulti) {
+                // multibahasa: kata umum tiap bahasa aktif disusun selang-seling, jadi semua bahasa setara
+                val ord = listOf(lang) + en.filter { it != lang }
+                val rest = Langs.NAMES.indices.filter { it !in ord }
+                val maxN = ord.maxOf { lists[it].size }
+                val m = ArrayList<String>()
+                for (i in 0 until maxN) for (li in ord) lists[li].getOrNull(i)?.let { m.add(it) }
+                for (li in rest) m.addAll(lists[li])
+                flat = m
+            } else {
+                // bahasa terpilih diutamakan; bahasa lain tetap dikenali (tidak dianggap salah ketik)
+                val order = listOf(lang) + Langs.NAMES.indices.filter { it != lang }
+                flat = order.flatMap { lists[it] }
+            }
+            val p = Predictor(flat)
+            p.setLangs(lists)
             p.startWords = Langs.START[lang]
             p.load(learnFile)
             pred = p
+            if (::kv.isInitialized) kv.predictor = p
         }.start()
     }
 
-    /** Koreksi otomatis hanya untuk Indonesia & English (kamus bahasa lain masih kecil, bisa salah mengoreksi). */
-    private fun autoOn(): Boolean = autoCorrect && Langs.cur(this) <= Langs.EN
+    /** Koreksi otomatis: multibahasa untuk semua bahasa berhuruf Latin; mode biasa hanya Indonesia & English. */
+    private fun autoOn(): Boolean = autoCorrect &&
+        (if (multi) Langs.cur(this).let { it != Langs.AR && it != Langs.RU } else Langs.cur(this) <= Langs.EN)
 
     private fun readWords(f: String): List<String> = try {
         assets.open(f).bufferedReader().readLines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -223,6 +249,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         }
         kv = KeyboardView(this, this)
         kv.onInsetsChanged = { applyNavBar() }
+        kv.predictor = pred
         window?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         window?.window?.setFormat(PixelFormat.TRANSLUCENT)
         applyPrefs()
@@ -312,6 +339,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     private fun applyPrefs() {
         val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
         autoCorrect = pf.getBoolean("autocorrect", true)
+        loadPredictor()
         if (::kv.isInitialized) kv.loadPrefs()
         applyMaterial()
         applyImeBar()
@@ -386,11 +414,65 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     private var lastOwnEdit = 0L
 
+    // QuickPath: alternatif kata hasil geser terakhir (bisa diganti lewat bar saran)
+    private var swipeAlts: List<String>? = null
+    private var swipeLen = 0
+
+    // Smart Snippet: token /pemicu yang sedang diketik
+    private val snipTok = StringBuilder()
+    private var snipSug: List<Snippets.Item> = emptyList()
+
+    private fun snipAuto() = getSharedPreferences("kb", Context.MODE_PRIVATE).getBoolean("snip_auto", true)
+
+    private fun expandSnippet(it: Snippets.Item) {
+        val ic = currentInputConnection ?: return
+        lastOwnEdit = SystemClock.uptimeMillis()
+        ic.deleteSurroundingText(snipTok.length, 0)
+        ic.commitText(Snippets.render(this, it.text), 1)
+        snipTok.setLength(0); word.setLength(0); snipSug = emptyList()
+        started = true; lastSpaceAt = 0
+    }
+
+    private fun applyShiftTo(w: String, shift: Int) = when (shift) {
+        2 -> w.uppercase()
+        1 -> w.replaceFirstChar { it.uppercase() }
+        else -> w
+    }
+
+    override fun onSwipe(words: List<String>, shift: Int) {
+        val ic = currentInputConnection ?: return
+        lastOwnEdit = SystemClock.uptimeMillis()
+        started = true; combinePair = null
+        snipTok.setLength(0)
+        finishWord()
+        val before = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+        val needSpace = before.isNotEmpty() && !before[0].isWhitespace() && before[0] !in "([{\"'@#/"
+        val out = applyShiftTo(words[0], shift)
+        ic.commitText((if (needSpace) " " else "") + out + " ", 1)
+        swipeAlts = words.map { applyShiftTo(it, shift) }
+        swipeLen = out.length + 1
+        pred.learn(prevWord, words[0])
+        prevWord = words[0].lowercase()
+        if (multi) pred.langOf(words[0]).let { if (it >= 0) pred.ctxLang = it }
+        word.setLength(0)
+        lastSpaceAt = 0
+        updateShiftFromContext()
+        refresh()
+    }
+
     // ---------- aksi tombol ----------
     override fun onText(s: String) {
         val ic = currentInputConnection ?: return
         lastOwnEdit = SystemClock.uptimeMillis()
         started = true
+        swipeAlts = null
+        // lacak token /pemicu (hanya bila "/" diketik di awal kolom atau setelah spasi)
+        if (s == "/") {
+            val b = ic.getTextBeforeCursor(1, 0)?.toString() ?: ""
+            snipTok.setLength(0)
+            if (b.isEmpty() || b[0].isWhitespace()) snipTok.append('/')
+        } else if (snipTok.isNotEmpty() && s.length == 1 && (s[0].isLetterOrDigit() || s[0] == '_')) snipTok.append(s[0].lowercaseChar())
+        else snipTok.setLength(0)
         ic.commitText(s, 1)
         combinePair = if (isEmojiStr(s)) detectCombine() else null
         val c = s[0]
@@ -399,6 +481,13 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         else if (s.length == 1 && !allDig && (c.isLetter() || (c == '\'' && word.isNotEmpty()))) word.append(c)
         else { finishWord(); if (s == "." || s == "!" || s == "?") updateShiftFromContext() }
         lastSpaceAt = 0
+        if (snipTok.length > 1 && snipAuto()) {
+            // pemicu lengkap dan unik -> template langsung muncul
+            val tok = snipTok.toString()
+            val all = Snippets.list(this)
+            val ex = all.firstOrNull { it.trigger == tok }
+            if (ex != null && all.count { it.trigger.startsWith(tok) } == 1) expandSnippet(ex)
+        }
         refresh()
     }
 
@@ -407,7 +496,13 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val ic = currentInputConnection ?: return
         lastOwnEdit = SystemClock.uptimeMillis()
         val sel = ic.getSelectedText(0)
-        if (!sel.isNullOrEmpty()) { ic.commitText("", 1); word.setLength(0); refresh(); return }
+        if (!sel.isNullOrEmpty()) { ic.commitText("", 1); word.setLength(0); snipTok.setLength(0); refresh(); return }
+        if (swipeAlts != null) {
+            // hapus seluruh kata hasil geser, seperti iOS
+            ic.deleteSurroundingText(swipeLen, 0)
+            swipeAlts = null; word.setLength(0); resync(); refresh(); return
+        }
+        if (snipTok.isNotEmpty()) snipTok.deleteCharAt(snipTok.length - 1)
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         if (word.isNotEmpty()) word.deleteCharAt(word.length - 1)
         if (word.isEmpty()) resync()
@@ -421,6 +516,13 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val ic = currentInputConnection ?: return
         lastOwnEdit = SystemClock.uptimeMillis()
         started = true
+        swipeAlts = null
+        if (snipTok.length > 1) {
+            val tok = snipTok.toString()
+            val ex = Snippets.list(this).firstOrNull { it.trigger == tok }
+            if (ex != null) { expandSnippet(ex); refresh(); return }
+        }
+        snipTok.setLength(0)
         val now = SystemClock.uptimeMillis()
         // ketuk spasi 2x -> titik + spasi
         if (lastSpaceAt != 0L && now - lastSpaceAt < 600 && word.isEmpty()) {
@@ -447,7 +549,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onReturn() {
-        combinePair = null
+        combinePair = null; swipeAlts = null; snipTok.setLength(0)
         val ic = currentInputConnection ?: return
         lastOwnEdit = SystemClock.uptimeMillis()
         finishWord()
@@ -481,6 +583,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     }
 
     override fun onCursorMove(dir: Int) {
+        swipeAlts = null; snipTok.setLength(0)
         sendDownUpKeyEvents(if (dir > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT)
         word.setLength(0)
     }
@@ -543,6 +646,17 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val t = sugList[slot]
         if (t.isEmpty()) return
         lastOwnEdit = SystemClock.uptimeMillis()
+        if (snipTok.isNotEmpty() && snipSug.isNotEmpty()) {
+            snipSug.firstOrNull { it.trigger == t }?.let { expandSnippet(it); refresh(); return }
+        }
+        if (swipeAlts != null) {
+            // ganti kata hasil geser dengan alternatif yang dipilih
+            ic.deleteSurroundingText(swipeLen, 0)
+            ic.commitText("$t ", 1)
+            swipeLen = t.length + 1
+            prevWord = t.lowercase()
+            refresh(); return
+        }
         val typed = word.toString()
         if (isEmojiStr(t)) {
             // emoji ditambahkan setelah kata, kata tetap
@@ -571,6 +685,18 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             sugList = arrayOf("", "", ""); kv.probs = emptyMap(); kv.setSuggestions("", "", "", false); kv.setCombine(combinePair); return
         }
         kv.setCombine(null)
+        val sa = swipeAlts
+        if (sa != null) {
+            sugList = arrayOf(sa.getOrElse(0) { "" }, sa.getOrElse(1) { "" }, sa.getOrElse(2) { "" })
+            kv.probs = emptyMap(); kv.setSuggestions(sugList[0], sugList[1], sugList[2], false)
+            return
+        }
+        snipSug = if (snipTok.isNotEmpty()) Snippets.match(this, snipTok.toString()) else emptyList()
+        if (snipSug.isNotEmpty()) {
+            sugList = arrayOf(snipSug[0].trigger, snipSug.getOrNull(1)?.trigger ?: "", snipSug.getOrNull(2)?.trigger ?: "")
+            kv.probs = emptyMap(); kv.setSuggestions(sugList[0], sugList[1], sugList[2], false)
+            return
+        }
         kv.setClipSuggestion(if (suggestOn && word.isEmpty()) activeClipImg() else null)
         if (!suggestOn) { kv.probs = emptyMap(); kv.setSuggestions("", "", "", false); sugList = arrayOf("", "", ""); return }
         val w = word.toString()
@@ -619,11 +745,13 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             val w = word.toString()
             if (suggestOn && w.any { it.isLetter() }) pred.learn(prevWord, w)
             prevWord = w.lowercase()
+            if (multi) pred.langOf(w).let { if (it >= 0) pred.ctxLang = it }
             word.setLength(0)
         }
     }
 
     private fun resync() {
+        swipeAlts = null; snipTok.setLength(0)
         val ic = currentInputConnection ?: return
         val t = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
         word.setLength(0)

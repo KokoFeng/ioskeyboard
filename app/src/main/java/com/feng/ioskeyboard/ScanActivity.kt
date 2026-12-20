@@ -31,6 +31,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.barcode.BarcodeScannerOptions
+import com.google.mlkit.vision.barcode.BarcodeScanning
+import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -53,7 +57,13 @@ class ScanActivity : Activity() {
     private val thread = HandlerThread("scan").also { it.start() }
     private val bg = Handler(thread.looper)
     private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    @Volatile private var latest = ""
+    private val barcodes by lazy {
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_ALL_FORMATS).build())
+    }
+    @Volatile private var latestText = ""
+    @Volatile private var latestCode = ""
+    /** Barcode/QR didahulukan; bila tidak ada, teks hasil pindai. */
+    private val latest: String get() = if (latestCode.isNotBlank()) latestCode else latestText
     @Volatile private var busy = false
     @Volatile private var lastRun = 0L
     @Volatile private var closed = false
@@ -97,7 +107,7 @@ class ScanActivity : Activity() {
             setTextColor(Color.WHITE); textSize = 13f; gravity = Gravity.CENTER; maxLines = 2
             setPadding(dp(14f).toInt(), dp(8f).toInt(), dp(14f).toInt(), dp(8f).toInt())
             background = GradientDrawable().apply { setColor(0x99000000.toInt()); cornerRadius = dp(16f) }
-            text = Lang.tr("Arahkan kamera ke teks")
+            text = Lang.tr("Arahkan kamera ke teks atau barcode")
         }
         holder.addView(info, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(26f).toInt(); leftMargin = dp(60f).toInt(); rightMargin = dp(60f).toInt() })
 
@@ -165,7 +175,7 @@ class ScanActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
         if (r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED) startWhenReady()
-        else { Toast.makeText(this, Lang.tr("Izin kamera diperlukan untuk memindai teks"), Toast.LENGTH_LONG).show(); finish() }
+        else { Toast.makeText(this, Lang.tr("Izin kamera diperlukan untuk memindai teks dan barcode"), Toast.LENGTH_LONG).show(); finish() }
     }
 
     private fun startWhenReady() {
@@ -261,16 +271,25 @@ class ScanActivity : Activity() {
         try {
             val deg = when (windowManager.defaultDisplay.rotation) { Surface.ROTATION_90 -> 90; Surface.ROTATION_180 -> 180; Surface.ROTATION_270 -> 270; else -> 0 }
             val rot = (sensor - deg + 360) % 360
-            recognizer.process(InputImage.fromMediaImage(img, rot))
-                .addOnSuccessListener { t ->
-                    latest = t.text
-                    runOnUiThread {
-                        info.text = if (latest.isBlank()) Lang.tr("Arahkan kamera ke teks")
-                        else latest.trim().replace('\n', ' ').let { if (it.length > 70) it.take(70) + "…" else it }
-                    }
-                }
-                .addOnCompleteListener { img.close(); busy = false }
+            val input = InputImage.fromMediaImage(img, rot)
+            val tText = recognizer.process(input)
+            val tCode = barcodes.process(input)
+            tText.addOnSuccessListener { t -> latestText = t.text; showResult() }
+            tCode.addOnSuccessListener { list ->
+                latestCode = list.mapNotNull { it.rawValue ?: it.displayValue }.filter { it.isNotBlank() }.distinct().joinToString("\n")
+                showResult()
+            }
+            Tasks.whenAllComplete(tText, tCode).addOnCompleteListener { img.close(); busy = false }
         } catch (_: Exception) { img.close(); busy = false }
+    }
+
+    private fun showResult() {
+        runOnUiThread {
+            val l = latest
+            val isCode = latestCode.isNotBlank()
+            info.text = if (l.isBlank()) Lang.tr("Arahkan kamera ke teks atau barcode")
+            else (if (isCode) Lang.tr("Barcode") + ": " else "") + l.trim().replace('\n', ' ').let { if (it.length > 70) it.take(70) + "…" else it }
+        }
     }
 
     private fun closeCamera() {
@@ -285,6 +304,7 @@ class ScanActivity : Activity() {
     override fun onDestroy() {
         closed = true
         try { recognizer.close() } catch (_: Exception) {}
+        try { barcodes.close() } catch (_: Exception) {}
         thread.quitSafely()
         super.onDestroy()
     }

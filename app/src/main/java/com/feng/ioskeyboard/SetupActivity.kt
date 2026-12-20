@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.view.View
 
 /** Aplikasi pengaturan: halaman utama berisi kategori, tiap kategori punya halaman sendiri. */
 class SetupActivity : Activity() {
@@ -66,6 +67,8 @@ class SetupActivity : Activity() {
             "emoji" -> emojiPage(ui, pf, pal)
             "clip" -> clipPage(ui, pf, pal)
             "profile" -> profilePage(ui, pf)
+            "snippet" -> snippetPage(ui, pf)
+            "account" -> accountPage(ui, pf)
             else -> mainPage(ui, pf)
         }
         ui.show()
@@ -74,7 +77,9 @@ class SetupActivity : Activity() {
     private fun mainPage(ui: Screen, pf: SharedPreferences) {
         val name = pf.getString("user_name", "") ?: ""
         val showHeader = pf.getInt("name_show", 0).let { it == 2 || it == 3 }
-        ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"))
+        val av = Avatar.view(this, 46f)
+        av.setOnClickListener { open("account") }
+        ui.title("Keyboard", if (showHeader && name.isNotBlank()) Lang.tr("Halo, %s").format(name) else Lang.tr("KeyOS untuk Android"), av)
         ui.heroCard(R.mipmap.ic_launcher, if (name.isNotBlank()) name else "KeyOS", Lang.tr("Feng iOS on Droid"), { open("profile") })
         ui.section(Lang.tr("Coba"))
         ui.card(
@@ -91,7 +96,8 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Konten"))
         ui.card(
             ui.categoryRow("smile", 0xFFFF9500.toInt(), Lang.tr("Emoji & Stiker"), Lang.tr("Pencarian, stiker, emoji buatan")) { open("emoji") },
-            ui.categoryRow("clip", 0xFFAF52DE.toInt(), "Clipboard", Lang.tr("Riwayat salinan")) { open("clip") }
+            ui.categoryRow("clip", 0xFFAF52DE.toInt(), "Clipboard", Lang.tr("Riwayat salinan")) { open("clip") },
+            ui.categoryRow("sparkle", 0xFF00C7BE.toInt(), "Smart Snippet", Lang.tr("Template pesan, ketik /email")) { open("snippet") }
         )
         ui.section(Lang.tr("Lainnya"))
         ui.card(
@@ -158,12 +164,18 @@ class SetupActivity : Activity() {
         ui.card(ui.segmentRow(Lang.tr("Huruf awal"), arrayOf(Lang.tr("Otomatis"), Lang.tr("Kapital"), Lang.tr("Kecil")), pf.getInt("cap_mode", 0)) { pf.edit().putInt("cap_mode", it).apply() })
         ui.footer(Lang.tr("Otomatis mengikuti aplikasi. Kapital: awal kalimat selalu besar. Kecil: selalu mulai huruf kecil."))
         ui.section(Lang.tr("Bantuan"))
-        ui.card(ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"), ui.switchRow(Lang.tr("Pindai teks layar penuh"), pf, "scan_full", false))
+        ui.card(ui.switchRow(Lang.tr("Koreksi otomatis"), pf, "autocorrect"), ui.switchRow(Lang.tr("Pindai teks & barcode layar penuh"), pf, "scan_full", false))
+        ui.section("QuickPath")
+        ui.card(ui.switchRow(Lang.tr("Ketik dengan menggeser jari"), pf, "quickpath"))
+        ui.footer(Lang.tr("Tulis kata dengan menggeser jari dari satu huruf ke huruf lain tanpa mengangkat jari. Kata dikenali dari kamus dan kata yang kamu pelajari. Hapus sekali untuk membuang seluruh kata hasil geser; alternatif kata ada di bar saran."))
         ui.section(Lang.tr("Respons"))
         ui.card(
             ui.switchRow(Lang.tr("Suara ketik"), pf, "sound"),
-            ui.switchRow(Lang.tr("Getar saat mengetik"), pf, "haptic")
+            ui.switchRow(Lang.tr("Getar saat mengetik"), pf, "haptic"),
+            ui.switchRow(Lang.tr("Getar adaptif"), pf, "haptic_adaptive"),
+            ui.segmentRow(Lang.tr("Kekuatan getar"), arrayOf(Lang.tr("Lembut"), Lang.tr("Sedang"), Lang.tr("Kuat")), pf.getInt("haptic_level", 1)) { pf.edit().putInt("haptic_level", it).apply() }
         )
+        ui.footer(Lang.tr("Getar adaptif: tiap jenis tombol berbeda. Huruf paling ringan, spasi dan shift lebih tegas, hapus sedang, enter kuat dua kali."))
     }
 
     private fun languagePage(ui: Screen, pf: SharedPreferences) {
@@ -177,6 +189,9 @@ class SetupActivity : Activity() {
             }
         })
         ui.footer(Lang.tr("Ketuk globe untuk berganti bahasa ketikan. Tekan lama globe untuk memilih langsung."))
+        ui.section(Lang.tr("Pengetikan multibahasa"))
+        ui.card(ui.switchRow(Lang.tr("Pengetikan multibahasa"), pf, "multilang"))
+        ui.footer(Lang.tr("Saran kata dan koreksi memakai semua bahasa aktif sekaligus, jadi kamu bisa mengetik campur Indonesia, English, dan lainnya tanpa berganti keyboard. Keyboard mengikuti bahasa kata terakhir yang kamu ketik."))
         ui.section(Lang.tr("Bahasa"))
         ui.card(
             ui.navRow(Lang.tr("Bahasa"), ui.valueText(Lang.currentName())) { startActivity(Intent(this, LanguageActivity::class.java)) }
@@ -233,14 +248,90 @@ class SetupActivity : Activity() {
             ui.sliderRow(Lang.tr("Kemiringan huruf nama"), pf, "name_skew", -30, 30, 0, "°"),
             ui.sliderRow(Lang.tr("Putar nama di spasi"), pf, "name_rot", -30, 30, 0, "°")
         )
-        ui.section(Lang.tr("Akun"))
+        ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
+    }
+
+    private fun snippetPage(ui: Screen, pf: SharedPreferences) {
+        ui.title("Smart Snippet", Lang.tr("Ketik pemicu seperti /email, template langsung muncul."))
+        ui.section(Lang.tr("Pengaturan"))
+        ui.card(ui.switchRow(Lang.tr("Perluas otomatis"), pf, "snip_auto"))
+        ui.footer(Lang.tr("Aktif: template muncul begitu pemicu lengkap diketik. Mati: template muncul saat menekan spasi atau memilih pemicu di bar saran."))
+        ui.section(Lang.tr("Snippet"))
+        val w = (150 * resources.displayMetrics.density).toInt()
+        val rows = ArrayList<View>()
+        for (sn in Snippets.list(this)) {
+            val pv = ui.valueText(sn.text.lineSequence().firstOrNull().orEmpty()).apply {
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; maxWidth = w; textSize = 15f
+            }
+            rows.add(ui.navRow(sn.trigger, pv) { editSnippet(sn) })
+        }
+        rows.add(ui.actionRow(Lang.tr("Tambah snippet"), ui.pal.accent) { editSnippet(null) })
+        ui.card(*rows.toTypedArray())
+        ui.footer(Lang.tr("Pemicu diawali / lalu huruf atau angka, contoh /email. Dalam template, {nama} diganti nama profilmu dan {tanggal} diganti tanggal hari ini."))
+    }
+
+    private fun editSnippet(item: Snippets.Item?) {
+        val d = resources.displayMetrics.density
+        val trig = android.widget.EditText(this).apply { hint = "/email"; setSingleLine(true); setText(item?.trigger ?: "/") }
+        val body = android.widget.EditText(this).apply {
+            hint = Lang.tr("Isi template"); minLines = 5; gravity = android.view.Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setText(item?.text ?: "")
+        }
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            val p = (22 * d).toInt(); setPadding(p, (8 * d).toInt(), p, 0)
+            addView(trig); addView(body)
+        }
+        val b = android.app.AlertDialog.Builder(this).setTitle(if (item == null) Lang.tr("Snippet baru") else Lang.tr("Ubah snippet")).setView(box)
+            .setPositiveButton(Lang.tr("Simpan")) { _, _ ->
+                if (Snippets.put(this, item?.trigger, trig.text.toString(), body.text.toString())) recreate()
+                else android.widget.Toast.makeText(this, Lang.tr("Pemicu tidak valid atau sudah dipakai, atau isi kosong."), android.widget.Toast.LENGTH_LONG).show()
+            }
+            .setNegativeButton(Lang.tr("Batal"), null)
+        if (item != null) b.setNeutralButton(Lang.tr("Hapus")) { _, _ -> Snippets.remove(this, item.trigger); recreate() }
+        b.show()
+    }
+
+    private fun accountPage(ui: Screen, pf: SharedPreferences) {
+        ui.title(Lang.tr("Akun"))
+        val d = resources.displayMetrics.density
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL }
+        val av = Avatar.view(this, 108f)
+        av.setOnClickListener { Avatar.pick(this, 11) }
+        box.addView(av, android.widget.LinearLayout.LayoutParams((108 * d).toInt(), (108 * d).toInt()))
+        box.addView(android.widget.TextView(this).apply {
+            text = Account.username(this@SetupActivity).ifBlank { "KeyOS" }; textSize = 24f; setTextColor(ui.pal.text)
+            typeface = Fonts.heavy(this@SetupActivity); gravity = android.view.Gravity.CENTER; setPadding(0, (12 * d).toInt(), 0, 0)
+        })
+        box.addView(android.widget.TextView(this).apply { text = Lang.tr("Akun KeyOS"); textSize = 15f; setTextColor(ui.pal.sub); gravity = android.view.Gravity.CENTER })
+        ui.addRaw(box, 8f)
+        ui.section(Lang.tr("Foto profil"))
+        val photoRows = ArrayList<View>()
+        photoRows.add(ui.actionRow(Lang.tr("Pilih foto…"), ui.pal.accent) { Avatar.pick(this, 11) })
+        if (Avatar.exists(this)) photoRows.add(ui.actionRow(Lang.tr("Hapus foto"), ui.pal.red) { Avatar.clear(this); recreate() })
+        ui.card(*photoRows.toTypedArray())
+        ui.section(Lang.tr("Detail akun"))
+        ui.card(
+            ui.infoRow(Lang.tr("Nama pengguna"), Account.username(this)),
+            ui.infoRow(Lang.tr("Pertanyaan keamanan"), Account.question(this))
+        )
+        ui.footer(Lang.tr("Password dan jawaban pertanyaan keamanan disimpan sebagai hash, tidak bisa dibaca ulang."))
+        ui.section(Lang.tr("Keamanan"))
         ui.card(ui.actionRow(Lang.tr("Kunci sekarang"), ui.pal.accent) {
             Account.unlocked = false
             startActivity(Intent(this, AccountActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             finishAffinity()
         })
-        ui.footer(Lang.tr("Masuk sebagai %s").format(Account.username(this)))
-        ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
+    }
+
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req == 11 && res == RESULT_OK) {
+            val u = data?.data
+            if (u != null && Avatar.saveFromUri(this, u)) recreate()
+            else android.widget.Toast.makeText(this, Lang.tr("Foto tidak bisa dibaca"), android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun openSupport() {
