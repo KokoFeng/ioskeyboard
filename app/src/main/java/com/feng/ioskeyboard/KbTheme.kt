@@ -50,7 +50,9 @@ class KbTheme(var id: String) {
     var keyColor = 0xFFFFFFFF.toInt(); var keyAlpha = 14
     var funcColor = 0xFFFFFFFF.toInt()
     var textColor = 0xFFFFFFFF.toInt(); var accent = 0xFF7C83FF.toInt()
-    var keyRadius = 55               // 0..100
+    var keyRadius = 28               // 0 = tajam, 100 = sangat bulat
+    var keyInset = 0                 // jarak antar tombol: tombol dikecilkan 0..30
+    var keyStroke = 0; var keyStrokeColor = 0xFFFFFFFF.toInt()  // garis tepi tombol 0..4
     var shadow = true
     var borderColor = 0xFF7C83FF.toInt(); var borderW = 1
     var rev = 0L
@@ -59,7 +61,7 @@ class KbTheme(var id: String) {
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("dark", dark).put("bgMode", bgMode)
         .put("c1", c1).put("c2", c2).put("angle", angle).put("photo", photo).put("dim", dim).put("blur", blur)
         .put("bgAlpha", bgAlpha).put("keyColor", keyColor).put("keyAlpha", keyAlpha).put("funcColor", funcColor)
-        .put("textColor", textColor).put("accent", accent).put("keyRadius", keyRadius).put("shadow", shadow)
+        .put("textColor", textColor).put("accent", accent).put("keyRadius", keyRadius).put("keyInset", keyInset).put("keyStroke", keyStroke).put("keyStrokeColor", keyStrokeColor).put("shadow", shadow)
         .put("borderColor", borderColor).put("borderW", borderW).put("rev", rev)
         .put("accs", JSONArray().also { a -> accs.forEach { a.put(it.toJson()) } })
 
@@ -81,7 +83,7 @@ class KbTheme(var id: String) {
             t.photo = o.optString("photo"); t.dim = o.optInt("dim", 25); t.blur = o.optInt("blur", 0)
             t.bgAlpha = o.optInt("bgAlpha", 100); t.keyColor = o.optInt("keyColor", t.keyColor); t.keyAlpha = o.optInt("keyAlpha", 14)
             t.funcColor = o.optInt("funcColor", t.funcColor); t.textColor = o.optInt("textColor", t.textColor)
-            t.accent = o.optInt("accent", t.accent); t.keyRadius = o.optInt("keyRadius", 55); t.shadow = o.optBoolean("shadow", true)
+            t.accent = o.optInt("accent", t.accent); t.keyRadius = o.optInt("keyRadius", 28); t.keyInset = o.optInt("keyInset", 0); t.keyStroke = o.optInt("keyStroke", 0); t.keyStrokeColor = o.optInt("keyStrokeColor", t.keyStrokeColor); t.shadow = o.optBoolean("shadow", true)
             t.borderColor = o.optInt("borderColor", t.borderColor); t.borderW = o.optInt("borderW", 0); t.rev = o.optLong("rev")
             val a = o.optJSONArray("accs")
             if (a != null) for (i in 0 until a.length()) t.accs.add(Acc.from(a.getJSONObject(i)))
@@ -95,20 +97,20 @@ object ThemePresets {
     val NAMES = arrayOf("Midnight", "Sakura", "Neon", "Kertas", "Samudra", "Permen")
 
     fun apply(i: Int, t: KbTheme) {
-        t.bgMode = 1; t.bgAlpha = 100; t.photo = ""
+        t.bgMode = 1; t.bgAlpha = 100; t.photo = ""; t.keyInset = 0; t.keyStroke = 0
         when (i) {
             0 -> { t.dark = true; t.c1 = 0xFF0B1026.toInt(); t.c2 = 0xFF2A1B5C.toInt(); t.angle = 135; t.keyColor = 0xFFFFFFFF.toInt(); t.keyAlpha = 14
-                t.funcColor = 0xFFFFFFFF.toInt(); t.textColor = 0xFFFFFFFF.toInt(); t.accent = 0xFF7C83FF.toInt(); t.keyRadius = 55; t.borderColor = 0xFF7C83FF.toInt(); t.borderW = 1 }
+                t.funcColor = 0xFFFFFFFF.toInt(); t.textColor = 0xFFFFFFFF.toInt(); t.accent = 0xFF7C83FF.toInt(); t.keyRadius = 28; t.borderColor = 0xFF7C83FF.toInt(); t.borderW = 1 }
             1 -> { t.dark = false; t.c1 = 0xFFFFE0EC.toInt(); t.c2 = 0xFFFFB5D2.toInt(); t.angle = 135; t.keyColor = 0xFFFFFFFF.toInt(); t.keyAlpha = 85
-                t.funcColor = 0xFFFFC9DE.toInt(); t.textColor = 0xFF5A2A3F.toInt(); t.accent = 0xFFFF5C9A.toInt(); t.keyRadius = 70; t.borderColor = 0xFFFFFFFF.toInt(); t.borderW = 2 }
+                t.funcColor = 0xFFFFC9DE.toInt(); t.textColor = 0xFF5A2A3F.toInt(); t.accent = 0xFFFF5C9A.toInt(); t.keyRadius = 45; t.borderColor = 0xFFFFFFFF.toInt(); t.borderW = 2 }
             2 -> { t.dark = true; t.c1 = 0xFF0D0221.toInt(); t.c2 = 0xFF1B003A.toInt(); t.angle = 160; t.keyColor = 0xFF00F5D4.toInt(); t.keyAlpha = 18
-                t.funcColor = 0xFFFF00E5.toInt(); t.textColor = 0xFF00F5D4.toInt(); t.accent = 0xFFFF00E5.toInt(); t.keyRadius = 40; t.borderColor = 0xFF00F5D4.toInt(); t.borderW = 3 }
+                t.funcColor = 0xFFFF00E5.toInt(); t.textColor = 0xFF00F5D4.toInt(); t.accent = 0xFFFF00E5.toInt(); t.keyRadius = 12; t.borderColor = 0xFF00F5D4.toInt(); t.borderW = 3 }
             3 -> { t.dark = false; t.c1 = 0xFFF5EFE3.toInt(); t.c2 = 0xFFE9DFC9.toInt(); t.angle = 90; t.keyColor = 0xFFFFFFFF.toInt(); t.keyAlpha = 90
-                t.funcColor = 0xFFE3D6BC.toInt(); t.textColor = 0xFF3B2F1E.toInt(); t.accent = 0xFFB5651D.toInt(); t.keyRadius = 30; t.borderColor = 0xFFB5651D.toInt(); t.borderW = 0 }
+                t.funcColor = 0xFFE3D6BC.toInt(); t.textColor = 0xFF3B2F1E.toInt(); t.accent = 0xFFB5651D.toInt(); t.keyRadius = 15; t.borderColor = 0xFFB5651D.toInt(); t.borderW = 0 }
             4 -> { t.dark = true; t.c1 = 0xFF03233F.toInt(); t.c2 = 0xFF0A7E8C.toInt(); t.angle = 120; t.keyColor = 0xFFFFFFFF.toInt(); t.keyAlpha = 16
-                t.funcColor = 0xFFFFFFFF.toInt(); t.textColor = 0xFFFFFFFF.toInt(); t.accent = 0xFF2DE2C0.toInt(); t.keyRadius = 60; t.borderColor = 0xFF2DE2C0.toInt(); t.borderW = 1 }
+                t.funcColor = 0xFFFFFFFF.toInt(); t.textColor = 0xFFFFFFFF.toInt(); t.accent = 0xFF2DE2C0.toInt(); t.keyRadius = 32; t.borderColor = 0xFF2DE2C0.toInt(); t.borderW = 1 }
             else -> { t.dark = false; t.c1 = 0xFFD4F1FF.toInt(); t.c2 = 0xFFFFD6F0.toInt(); t.angle = 45; t.keyColor = 0xFFFFFFFF.toInt(); t.keyAlpha = 80
-                t.funcColor = 0xFFFFF0A8.toInt(); t.textColor = 0xFF3A3A6A.toInt(); t.accent = 0xFF7B6CFF.toInt(); t.keyRadius = 100; t.borderColor = 0xFFFFFFFF.toInt(); t.borderW = 2 }
+                t.funcColor = 0xFFFFF0A8.toInt(); t.textColor = 0xFF3A3A6A.toInt(); t.accent = 0xFF7B6CFF.toInt(); t.keyRadius = 80; t.borderColor = 0xFFFFFFFF.toInt(); t.borderW = 2 }
         }
     }
 }

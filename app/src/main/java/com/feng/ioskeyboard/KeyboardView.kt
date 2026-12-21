@@ -309,6 +309,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private var customPhoto: Bitmap? = null
     private var customPhotoKey = ""
     private val accImgs = HashMap<String, Bitmap?>()
+    private val pKeyLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pAcc = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textAlign = Paint.Align.CENTER }
 
     fun customActive() = customTheme != null
@@ -462,7 +463,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun dw() = if (wide) LW else DW
     private fun keyR(): Float {
         val ct = customTheme
-        if (ct != null) return (3f + ct.keyRadius * 0.23f) * resources.displayMetrics.density / scale
+        if (ct != null) return (ct.keyRadius * 0.2f) * resources.displayMetrics.density / scale
         return if (glassNow) 13f * resources.displayMetrics.density / scale else if (wide) 14f else 21f
     }
     private fun sugBottom() = if (wide) 92f * hf else ky(165f)
@@ -1101,9 +1102,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             letterLook -> if (pressed && k.code == SPACE) cFunc else if (pressed && k.kind == K_PAD) cFuncDown else cKey
             else -> if (pressed) cFuncDown else cFunc
         }
+        val kct = customTheme
+        val ins = if (kct != null) k.h * kct.keyInset / 200f else 0f
         if (cShadow != 0) {
             pKey.color = cShadow
-            rf.set(k.x, k.y + 2.5f, k.x + k.w, k.y + k.h + 2.5f); c.drawRoundRect(rf, keyR(), keyR(), pKey)
+            rf.set(k.x + ins, k.y + 2.5f + ins, k.x + k.w - ins, k.y + k.h + 2.5f - ins); c.drawRoundRect(rf, keyR(), keyR(), pKey)
         }
         val blank = cursorMode && page < 3
         pKey.color = if (!blank) base else when {
@@ -1112,8 +1115,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             k.kind == K_LETTER || k.code == SPACE -> if (light) 0xFFE6E8ED.toInt() else 0xFF555555.toInt()
             else -> cFunc
         }
-        rf.set(k.x, k.y, k.x + k.w, k.y + k.h)
+        rf.set(k.x + ins, k.y + ins, k.x + k.w - ins, k.y + k.h - ins)
         c.drawRoundRect(rf, keyR(), keyR(), pKey)
+        if (kct != null && kct.keyStroke > 0) {
+            pKeyLine.strokeWidth = kct.keyStroke * 0.6f * resources.displayMetrics.density / scale
+            pKeyLine.color = kct.keyStrokeColor
+            c.drawRoundRect(rf, keyR(), keyR(), pKeyLine)
+        }
         if (blank) return
         pTxt.color = cFg
         if (k.kind == K_PAD) {

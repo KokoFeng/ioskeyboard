@@ -69,6 +69,8 @@ class ThemeEditorActivity : Activity() {
     /** Latar warna-warni di belakang pratinjau agar tembus pandang terlihat. */
     private class PrevBack(c: Context) : View(c) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        // tidak ikut menentukan tinggi saat induk wrap_content (hanya mengisi setelah tinggi pasti)
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else 0)
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             p.shader = LinearGradient(0f, 0f, w, h, 0xFFFF7EB3.toInt(), 0xFF3AA0FF.toInt(), Shader.TileMode.CLAMP)
@@ -87,6 +89,7 @@ class ThemeEditorActivity : Activity() {
     private inner class Overlay(c: Context) : View(c) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(2f).toFloat() }
         private var drag = -1
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), if (MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else 0)
 
         private fun cx(a: Acc) = a.x * kv.width
         private fun cy(a: Acc) = kv.top + a.y * kv.height
@@ -375,13 +378,23 @@ class ThemeEditorActivity : Activity() {
     }
 
     private fun tabKeys() {
+        section(Lang.tr("Bentuk tombol"))
+        val shapeSel = when { theme.keyRadius <= 6 -> 0; theme.keyRadius <= 45 -> 1; else -> 2 }
+        val shape = ArrayList<View>()
+        shape.add(rowSegment(Lang.tr("Bentuk"), arrayOf(Lang.tr("Kotak"), Lang.tr("Membulat"), Lang.tr("Bulat penuh")), shapeSel) { i ->
+            theme.keyRadius = when (i) { 0 -> 0; 1 -> 28; else -> 85 }; changed()
+        })
+        shape.add(rowSlider(Lang.tr("Kebulatan sudut"), 0, 100, theme.keyRadius, "") { theme.keyRadius = it; changed(false) })
+        shape.add(rowSlider(Lang.tr("Jarak antar tombol"), 0, 30, theme.keyInset, "") { theme.keyInset = it; changed(false) })
+        shape.add(rowSlider(Lang.tr("Garis tepi tombol"), 0, 4, theme.keyStroke, "") { theme.keyStroke = it; changed(false) })
+        shape.add(rowColor(Lang.tr("Warna garis tombol"), { theme.keyStrokeColor }) { theme.keyStrokeColor = it })
+        shape.add(rowSwitch(Lang.tr("Bayangan tombol"), theme.shadow) { theme.shadow = it; changed(false) })
+        panel.addView(card(*shape.toTypedArray()))
         section(Lang.tr("Tombol"))
         panel.addView(card(
             rowColor(Lang.tr("Warna tombol"), { theme.keyColor }) { theme.keyColor = it },
             rowSlider(Lang.tr("Opasitas tombol"), 0, 100, theme.keyAlpha, "%") { theme.keyAlpha = it; changed(false) },
-            rowColor(Lang.tr("Tombol fungsi"), { theme.funcColor }) { theme.funcColor = it },
-            rowSlider(Lang.tr("Sudut tombol"), 0, 100, theme.keyRadius, "") { theme.keyRadius = it; changed(false) },
-            rowSwitch(Lang.tr("Bayangan tombol"), theme.shadow) { theme.shadow = it; changed(false) }
+            rowColor(Lang.tr("Tombol fungsi"), { theme.funcColor }) { theme.funcColor = it }
         ))
         section(Lang.tr("Warna"))
         panel.addView(card(

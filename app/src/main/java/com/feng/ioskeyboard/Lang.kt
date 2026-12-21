@@ -50,6 +50,16 @@ object Lang {
 
     private val EN: Map<String, String> = mapOf(
         "Opasitas latar" to "Background opacity",
+        "Bentuk tombol" to "Key shape",
+        "Bentuk" to "Shape",
+        "Kotak" to "Square",
+        "Membulat" to "Rounded",
+        "Bulat penuh" to "Fully round",
+        "Kebulatan sudut" to "Corner roundness",
+        "Jarak antar tombol" to "Key spacing",
+        "Garis tepi tombol" to "Key outline",
+        "Warna garis tombol" to "Key outline color",
+
         "Tema buatan sendiri" to "Custom themes",
         "Bawaan" to "Default",
         "Gelap, Terang, atau Sistem" to "Dark, Light, or System",
@@ -99,7 +109,6 @@ object Lang {
         "Warna tombol" to "Key color",
         "Opasitas tombol" to "Key opacity",
         "Tombol fungsi" to "Function keys",
-        "Sudut tombol" to "Key corners",
         "Bayangan tombol" to "Key shadow",
         "Warna teks" to "Text color",
         "Warna aksen" to "Accent color",
