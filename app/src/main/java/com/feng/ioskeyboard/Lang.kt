@@ -50,6 +50,14 @@ object Lang {
 
     private val EN: Map<String, String> = mapOf(
         "Opasitas latar" to "Background opacity",
+        "Gaya keyboard" to "Keyboard style",
+        "Gaya" to "Style",
+        "Standar" to "Standard",
+        "Blur latar" to "Background blur",
+        "Kejernihan" to "Clarity",
+        "Kebulatan tombol" to "Key roundness",
+        "Liquid Glass Clear: kaca bening dengan kilau dan tepi bercahaya, tanpa efek pembiasan per piksel supaya ringan. Blur sungguhan butuh Android 12+ dengan efek blur aktif; di HP lain latar dibuat lebih pekat agar tetap terbaca. Tema buatan sendiri yang aktif menimpa gaya ini." to "Liquid Glass Clear: clear glass with a gloss and glowing edges, without per-pixel refraction to keep it light. Real blur needs Android 12+ with blur effects on; on other phones the background is made more opaque so it stays readable. An active custom theme overrides this style.",
+
         "Bentuk tombol" to "Key shape",
         "Bentuk" to "Shape",
         "Kotak" to "Square",

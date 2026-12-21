@@ -258,7 +258,17 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onEvaluateFullscreenMode() = false
 
-    override fun onWindowShown() { super.onWindowShown(); applyMaterial(); applyImeBar(); applyNavBar() }
+    override fun onWindowShown() {
+        super.onWindowShown()
+        if (::kv.isInitialized) kv.visibility = View.VISIBLE
+        applyMaterial(); applyImeBar(); applyNavBar(true)
+    }
+
+    /** Saat jendela keyboard disembunyikan (mis. membuka Recents) isinya langsung disembunyikan agar tidak tergambar di posisi yang salah. */
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        if (::kv.isInitialized) kv.visibility = View.INVISIBLE
+    }
 
     private var navHider: android.view.ViewTreeObserver.OnPreDrawListener? = null
 
@@ -329,7 +339,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             drawn = md != null
             // dilebarkan ke bawah supaya sudut bawah tidak membulat (hanya sudut atas)
             w.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(bg, 0, 0, 0, -(r * 3).toInt()))
-            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(if (blur) (32 * resources.displayMetrics.density).toInt() else 0)
+            if (Build.VERSION.SDK_INT >= 31) w.setBackgroundBlurRadius(if (blur) kv.blurRadiusPx() else 0)
         } catch (_: Exception) { blur = false; drawn = false }
         kv.windowBg = drawn
         kv.blurActive = blur
@@ -343,22 +353,37 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         if (::kv.isInitialized) kv.loadPrefs()
         applyMaterial()
         applyImeBar()
-        applyNavBar()
+        applyNavBar(true)
     }
 
-    /** Bar navigasi bawah: transparan saat kaca aktif (menyatu dengan latar keyboard), selain itu solid sesuai tema. */
+    private var navColorSet = false
+    private var lastNavColor = 0
+    private var lastNavLight: Boolean? = null
+
+    /**
+     * Bar navigasi bawah: transparan saat kaca aktif (menyatu dengan latar keyboard), selain itu solid sesuai tema.
+     * Setter jendela hanya dipanggil bila nilainya berubah; memanggilnya tiap kali inset berganti memicu relayout
+     * jendela keyboard berulang-ulang (salah satu dugaan penyebab keyboard bergeser saat membuka Recents).
+     */
     @Suppress("DEPRECATION")
-    private fun applyNavBar() {
+    private fun applyNavBar(force: Boolean = false) {
         try {
             val w = window?.window ?: return
             val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
             val follow = pf.getBoolean("nav_follow", true)
             val isLight = ::kv.isInitialized && kv.isLight()
             val col = if (follow && ::kv.isInitialized) kv.bgColor() else (if (isLight) Color.WHITE else Color.BLACK)
-            w.navigationBarColor = col
-            if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
-            if (Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= 26) {
+            if (force || !navColorSet || col != lastNavColor) {
+                w.navigationBarColor = col
+                lastNavColor = col
+            }
+            if (force || !navColorSet) {
+                if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+                if (Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = Color.TRANSPARENT
+            }
+            navColorSet = true
+            if (Build.VERSION.SDK_INT >= 26 && (force || lastNavLight != isLight)) {
+                lastNavLight = isLight
                 val f = w.decorView.systemUiVisibility
                 val nf = if (isLight) f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
                     else f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
