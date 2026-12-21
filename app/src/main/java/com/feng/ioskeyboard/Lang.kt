@@ -52,6 +52,13 @@ object Lang {
         "Opasitas latar" to "Background opacity",
         "Blur latar" to "Background blur",
         "Kekuatan blur" to "Blur strength",
+        "Mode latar: blur sungguhan (isi layar di belakang keyboard ikut diburamkan). Kekuatan blur mengatur seberapa buram; Opasitas latar mengatur seberapa tembus pandang kacanya." to "Background mode: real blur (the screen behind the keyboard is blurred). Blur strength sets how blurred; Background opacity sets how see-through the glass is.",
+        "Mode latar: kaca berkabut. HP ini tidak mendukung blur sungguhan (edisi Go dan sebagian HP memang mematikannya), jadi kaca dibuat berkabut: makin besar Kekuatan blur, makin tersamar detail di belakang keyboard, ditambah kilau dan butiran halus. Ini bukan blur asli." to "Background mode: frosted glass. This phone doesn't support real blur (Go editions and some phones turn it off), so the glass is made foggy: the higher the Blur strength, the more detail behind the keyboard is hidden, plus a sheen and fine grain. This is not real blur.",
+        "Mode latar: kaca tipis (Android 9 ke bawah). Tanpa blur sungguhan; Kekuatan blur membuat kaca lebih berkabut dan Opasitas latar mengatur tembus pandangnya." to "Background mode: thin glass (Android 9 and below). No real blur; Blur strength makes the glass foggier and Background opacity sets how see-through it is.",
+        "Mode latar: blur sungguhan" to "Background mode: real blur",
+        "Mode latar: kaca berkabut (tanpa blur asli)" to "Background mode: frosted glass (no real blur)",
+        "Mode latar: kaca tipis (Android 9 ke bawah)" to "Background mode: thin glass (Android 9 and below)",
+
         "Blur di HP ini: aktif. Kekuatan blur mengatur seberapa buram isi layar di belakang keyboard; Opasitas latar mengatur seberapa tembus pandang kacanya (makin kecil makin transparan)." to "Blur on this phone: active. Blur strength sets how blurred the screen behind the keyboard is; Background opacity sets how see-through the glass is (lower = more transparent).",
         "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal. Atur Opasitas latar untuk mengubah seberapa tembus pandang kacanya." to "Blur on this phone: not available, the background is nearly solid. Adjust Background opacity to change how see-through the glass is.",
 

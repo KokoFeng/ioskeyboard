@@ -390,10 +390,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         set(v) { if (field != v) { field = v; invalidate() } }
 
     /** Salinan latar kaca (warna + keburaman sesuai pengaturan) untuk dipasang sebagai latar jendela keyboard. */
-    fun materialDrawable(): android.graphics.drawable.Drawable? {
+    /** @param realBlur true bila blur jendela sungguhan aktif; bila tidak, latar memakai kaca berkabut (FrostBg). */
+    fun materialDrawable(realBlur: Boolean = true): android.graphics.drawable.Drawable? {
         if (!glassOn()) return null
         val ct = customTheme
         if (ct != null && ct.bgMode != 0) return ThemeBg(context, ct, customPhoto)
+        if (!realBlur) return FrostBg(context, cBgRes and 0x00FFFFFF, Color.alpha(cBgRes) / 255f, opacity,
+            prefs.getInt("bg_blur", 40).coerceIn(0, 100), light, Build.VERSION.SDK_INT >= 29)
         val d = try { bgDrawable?.constantState?.newDrawable()?.mutate() } catch (_: Exception) { null }
         if (d != null) { d.alpha = 255 * opacity / 100; return d }
         return android.graphics.drawable.GradientDrawable().apply {

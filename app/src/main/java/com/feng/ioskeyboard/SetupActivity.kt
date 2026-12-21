@@ -141,7 +141,11 @@ class SetupActivity : Activity() {
         )
         val blur = android.os.Build.VERSION.SDK_INT >= 31 &&
             (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled
-        ui.footer(Lang.tr(if (blur) "Blur di HP ini: aktif. Kekuatan blur mengatur seberapa buram isi layar di belakang keyboard; Opasitas latar mengatur seberapa tembus pandang kacanya (makin kecil makin transparan)." else "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal. Atur Opasitas latar untuk mengubah seberapa tembus pandang kacanya."))
+        ui.footer(Lang.tr(when {
+            blur -> "Mode latar: blur sungguhan (isi layar di belakang keyboard ikut diburamkan). Kekuatan blur mengatur seberapa buram; Opasitas latar mengatur seberapa tembus pandang kacanya."
+            android.os.Build.VERSION.SDK_INT >= 29 -> "Mode latar: kaca berkabut. HP ini tidak mendukung blur sungguhan (edisi Go dan sebagian HP memang mematikannya), jadi kaca dibuat berkabut: makin besar Kekuatan blur, makin tersamar detail di belakang keyboard, ditambah kilau dan butiran halus. Ini bukan blur asli."
+            else -> "Mode latar: kaca tipis (Android 9 ke bawah). Tanpa blur sungguhan; Kekuatan blur membuat kaca lebih berkabut dan Opasitas latar mengatur tembus pandangnya."
+        }))
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)

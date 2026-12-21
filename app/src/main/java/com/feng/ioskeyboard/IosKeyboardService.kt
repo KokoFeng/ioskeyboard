@@ -334,7 +334,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
             val r = kv.cornerPx()
             // Latar kaca digambar oleh JENDELA (bukan view) supaya area bar navigasi di bawah keyboard
             // mendapat warna dan keburaman yang persis sama dengan badan keyboard.
-            val md = if (glass) kv.materialDrawable() else null
+            val md = if (glass) kv.materialDrawable(blur) else null
             val bg: android.graphics.drawable.Drawable = md ?: ColorDrawable(Color.TRANSPARENT)
             drawn = md != null
             // dilebarkan ke bawah supaya sudut bawah tidak membulat (hanya sudut atas)

@@ -131,7 +131,11 @@ class BgTestActivity : Activity() {
 
         col.addView(tv(Lang.tr("Uji latar keyboard"), 34f, Color.WHITE, true), lp(16f))
         val blur = Build.VERSION.SDK_INT >= 31 && (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
-        col.addView(tv(Lang.tr(if (blur) "Blur di HP ini: aktif." else "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal."), 14f, 0xCCFFFFFF.toInt()), lp(2f))
+        col.addView(tv(Lang.tr(when {
+            blur -> "Mode latar: blur sungguhan"
+            Build.VERSION.SDK_INT >= 29 -> "Mode latar: kaca berkabut (tanpa blur asli)"
+            else -> "Mode latar: kaca tipis (Android 9 ke bawah)"
+        }), 14f, 0xCCFFFFFF.toInt()), lp(2f))
 
         // kolom ketik
         val fields = frosted()
