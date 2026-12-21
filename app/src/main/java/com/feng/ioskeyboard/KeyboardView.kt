@@ -271,7 +271,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    fun glassOn() = material || customTheme != null || lgClear
+    fun glassOn() = material || customTheme != null
     fun cornerPx(): Float = 40f * resources.displayMetrics.density
 
     private var cBgRes = 0xFF1F1F1F.toInt()
@@ -289,8 +289,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     /** Warna dan latar dari res/values(-night)/colors.xml dan res/drawable/keyboard_background.xml. */
     private fun applyColors(isLightIn: Boolean) {
         val ct = customTheme
-        val isLight = if (ct != null) !ct.dark else if (lgClear) false else isLightIn
-        pTxt.clearShadowLayer()
+        val isLight = if (ct != null) !ct.dark else isLightIn
         applyTheme(isLight)
         glassNow = glassOn()
         if (!glassNow) return
@@ -301,7 +300,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (!isLight) { cShadow = 0x38000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt() }
         else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
         bgDrawable = try { tc.getDrawable(R.drawable.keyboard_background)?.mutate() } catch (_: Exception) { null }
-        if (ct != null) applyCustom(ct) else if (lgClear) applyLg()
+        if (ct != null) applyCustom(ct)
     }
 
     // ---------- tema buatan sendiri ----------
@@ -314,70 +313,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private val pKeyLine = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val pAcc = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textAlign = Paint.Align.CENTER }
 
-    // ---------- Liquid Glass Clear (tanpa pembiasan per piksel) ----------
-    private var lgClear = false
-    private var lgClearLvl = 70
-    private var lgRound = 40
-    private var lgBg: LgBg? = null
-    private val pLg = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val lgMat = android.graphics.Matrix()
-    private val lgRf = RectF()
-    private val lgFillShader by lazy { LinearGradient(0f, 0f, 0f, 1f, intArrayOf(0x55FFFFFF, 0x1AFFFFFF, 0x2EFFFFFF), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP) }
-    private val lgGlossShader by lazy { LinearGradient(0f, 0f, 0f, 1f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP) }
-    private val lgRimShader by lazy { LinearGradient(0f, 0f, 1f, 1f, intArrayOf(0xDDFFFFFF.toInt(), 0x14FFFFFF, 0x14FFFFFF, 0x88FFFFFF.toInt()), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP) }
-
-    private fun lgBlurOk(): Boolean = Build.VERSION.SDK_INT >= 31 &&
-        (try { (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled } catch (_: Exception) { false })
-
-    /** Radius blur jendela (piksel): gaya Clear memakai pengaturan "Blur latar", gaya lain tetap 32dp. */
-    fun blurRadiusPx(): Int {
-        val d = resources.displayMetrics.density
-        return if (lgClear) ((8 + prefs.getInt("lg_blur", 60) * 0.6f) * d).toInt() else (32 * d).toInt()
-    }
-
-    private fun applyLg() {
-        cKey = 0x2EFFFFFF; cFunc = 0x1FFFFFFF; cFuncDown = 0x45FFFFFF
-        cFg = Color.WHITE; cBlue = 0xFF0A84FF.toInt(); cBlueDown = 0xFF4DA0FF.toInt()
-        cHint = 0xB3FFFFFF.toInt(); cSug = 0xE6FFFFFF.toInt(); cDiv = 0x26FFFFFF
-        cShadow = 0; cPopup = 0xE63A3A3C.toInt()
-        pStroke.color = cFg; pFill.color = cFg; pTxt.color = cFg
-        pTxt.setShadowLayer(3f, 0f, 1.5f, 0x66000000)
-        lgBg = LgBg(context, lgClearLvl, lgBlurOk())
-    }
-
-    /** Satu tombol kaca: isi gradien, kilau atas, dan tepi bercahaya diagonal. Bentuk memakai rf. */
-    private fun drawLgKey(c: Canvas, accent: Boolean, func: Boolean, pressed: Boolean) {
-        val w = rf.width(); val h = rf.height()
-        val r = minOf(w, h) * lgRound / 100f
-        val clear = lgClearLvl / 100f
-        pLg.style = Paint.Style.FILL
-        if (accent) {
-            pLg.shader = null
-            pLg.color = (cBlue and 0x00FFFFFF) or ((if (pressed) 0xCC else 0x99) shl 24)
-            c.drawRoundRect(rf, r, r, pLg)
-        }
-        var f = (0.5f + 0.5f * (1f - clear)) * (if (func) 0.7f else 1f)
-        if (pressed) f = minOf(1f, f + 0.45f)
-        lgMat.setScale(1f, h); lgMat.postTranslate(0f, rf.top)
-        lgFillShader.setLocalMatrix(lgMat)
-        pLg.shader = lgFillShader; pLg.alpha = (255 * f).toInt().coerceIn(0, 255)
-        c.drawRoundRect(rf, r, r, pLg)
-        // kilau di separuh atas
-        lgRf.set(rf.left + w * 0.06f, rf.top + 1.5f, rf.right - w * 0.06f, rf.top + h * 0.5f)
-        lgMat.setScale(1f, lgRf.height()); lgMat.postTranslate(0f, lgRf.top)
-        lgGlossShader.setLocalMatrix(lgMat)
-        pLg.shader = lgGlossShader; pLg.alpha = (255 * (0.55f + 0.45f * f)).toInt().coerceIn(0, 255)
-        c.drawRoundRect(lgRf, r * 0.9f, r * 0.9f, pLg)
-        // tepi bercahaya
-        val sw = 1.3f * resources.displayMetrics.density / scale
-        lgRf.set(rf.left + sw / 2, rf.top + sw / 2, rf.right - sw / 2, rf.bottom - sw / 2)
-        lgMat.setScale(w, h); lgMat.postTranslate(rf.left, rf.top)
-        lgRimShader.setLocalMatrix(lgMat)
-        pLg.shader = lgRimShader; pLg.alpha = 255
-        pLg.style = Paint.Style.STROKE; pLg.strokeWidth = sw
-        c.drawRoundRect(lgRf, r - sw / 2, r - sw / 2, pLg)
-        pLg.shader = null; pLg.style = Paint.Style.FILL
-    }
+    /** Radius blur jendela (piksel) menurut pengaturan "Kekuatan blur" (0 = tanpa blur). */
+    fun blurRadiusPx(): Int = (prefs.getInt("bg_blur", 40) * 0.8f * resources.displayMetrics.density).toInt()
 
     fun customActive() = customTheme != null
     /** Blur jendela hanya dipakai bila latar memakai kaca bawaan. */
@@ -457,7 +394,6 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (!glassOn()) return null
         val ct = customTheme
         if (ct != null && ct.bgMode != 0) return ThemeBg(context, ct, customPhoto)
-        if (ct == null && lgClear) return LgBg(context, lgClearLvl, lgBlurOk())
         val d = try { bgDrawable?.constantState?.newDrawable()?.mutate() } catch (_: Exception) { null }
         if (d != null) { d.alpha = 255 * opacity / 100; return d }
         return android.graphics.drawable.GradientDrawable().apply {
@@ -479,10 +415,6 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun drawBackground(c: Canvas) {
         val r = cornerPx()
         val ct = customTheme
-        if (ct == null && lgClear) {
-            val g = lgBg
-            if (g != null) { g.setBounds(0, 0, width, height + (r * 2).toInt()); g.draw(c); return }
-        }
         if (ct != null && ct.bgMode != 0) {
             val bg = customBg
             if (bg != null) { bg.setBounds(0, 0, width, height + (r * 2).toInt()); bg.draw(c); return }
@@ -501,9 +433,6 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         material = prefs.getBoolean("material", true)
         opacity = prefs.getInt("bg_opacity", 100).coerceIn(30, 100)
         if (!previewOnly) customTheme = ThemeStore.active(context)
-        lgClear = prefs.getInt("kb_style", 0) == 1 && customTheme == null
-        lgClearLvl = prefs.getInt("lg_clear", 70).coerceIn(0, 100)
-        lgRound = prefs.getInt("lg_round", 40).coerceIn(20, 50)
         applyColors(t == 1 || (t == 2 && !sysDark))
         layouts.clear()
         searchEnabled = prefs.getBoolean("emoji_search", true)
@@ -710,8 +639,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
 
     private fun bottomRow(first: Key, second: Key): List<Key> =
         if (leftEmoji) listOf(
-            first,
-            Key(" ", SPACE, 160f, ky(628f), 630f, kh(), K_FUNC),
+            Key(first.label, first.code, first.x, first.y, 252f, first.h, first.kind),
+            Key(" ", SPACE, 290f, ky(628f), 500f, kh(), K_FUNC),
             Key("\n", RET, 808f, ky(628f), 252f, kh(), K_FUNC)
         ) + iconKeys() + pinKeys()
         else listOf(
@@ -1179,7 +1108,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         }
         val kct = customTheme
         val ins = if (kct != null) k.h * kct.keyInset / 200f else 0f
-        if (cShadow != 0 && !lgClear) {
+        if (cShadow != 0) {
             pKey.color = cShadow
             rf.set(k.x + ins, k.y + 2.5f + ins, k.x + k.w - ins, k.y + k.h + 2.5f - ins); c.drawRoundRect(rf, keyR(), keyR(), pKey)
         }
@@ -1191,8 +1120,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             else -> cFunc
         }
         rf.set(k.x + ins, k.y + ins, k.x + k.w - ins, k.y + k.h - ins)
-        if (lgClear) drawLgKey(c, isRet && showReturnArrow, !letterLook && !(isRet && showReturnArrow), pressed)
-        else c.drawRoundRect(rf, keyR(), keyR(), pKey)
+        c.drawRoundRect(rf, keyR(), keyR(), pKey)
         if (kct != null && kct.keyStroke > 0) {
             pKeyLine.strokeWidth = kct.keyStroke * 0.6f * resources.displayMetrics.density / scale
             pKeyLine.color = kct.keyStrokeColor

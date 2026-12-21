@@ -152,6 +152,12 @@ class BgTestActivity : Activity() {
         set.addView(IosSlider(this, pal, 30, 100, op) { v ->
             pf.edit().putInt("bg_opacity", v).apply(); opLabel.text = Lang.tr("Opasitas latar") + ": $v%"
         }, lp(2f))
+        val bl = pf.getInt("bg_blur", 40)
+        val blLabel = tv(Lang.tr("Kekuatan blur") + ": $bl%", 15f)
+        set.addView(blLabel, lp(10f))
+        set.addView(IosSlider(this, pal, 0, 100, bl) { v ->
+            pf.edit().putInt("bg_blur", v).apply(); blLabel.text = Lang.tr("Kekuatan blur") + ": $v%"
+        }, lp(2f))
         set.addView(tv(Lang.tr("Latar uji"), 15f), lp(10f))
         val seg = IosSegment(this, pal, arrayOf("Aurora", "Senja", "Samudra", "Permen"), pf.getInt("bgtest_preset", 0).coerceIn(0, 3)) { i ->
             pf.edit().putInt("bgtest_preset", i).apply(); wall.photo = null; wall.preset = i

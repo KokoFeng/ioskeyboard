@@ -124,17 +124,6 @@ class SetupActivity : Activity() {
             ui.segmentRow(Lang.tr("Tema"), arrayOf(Lang.tr("Gelap"), Lang.tr("Terang"), Lang.tr("Sistem")), pf.getInt("theme", 0)) { pf.edit().putInt("theme", it).apply() },
             ui.segmentRow(Lang.tr("Gaya font"), arrayOf(Lang.tr("Reguler"), "Bold"), pf.getInt("font_style", 0)) { pf.edit().putInt("font_style", it).apply(); window.decorView.post { recreate() } }
         )
-        ui.section(Lang.tr("Gaya keyboard"))
-        val kbStyle = pf.getInt("kb_style", 0)
-        val srows = ArrayList<View>()
-        srows.add(ui.segmentRow(Lang.tr("Gaya"), arrayOf(Lang.tr("Standar"), "Liquid Glass Clear"), kbStyle) { pf.edit().putInt("kb_style", it).apply(); recreate() })
-        if (kbStyle == 1) {
-            srows.add(ui.sliderRow(Lang.tr("Blur latar"), pf, "lg_blur", 0, 100, 60, "%"))
-            srows.add(ui.sliderRow(Lang.tr("Kejernihan"), pf, "lg_clear", 0, 100, 70, "%"))
-            srows.add(ui.sliderRow(Lang.tr("Kebulatan tombol"), pf, "lg_round", 20, 50, 40, "%"))
-        }
-        ui.card(*srows.toTypedArray())
-        ui.footer(Lang.tr("Liquid Glass Clear: kaca bening dengan kilau dan tepi bercahaya, tanpa efek pembiasan per piksel supaya ringan. Blur sungguhan butuh Android 12+ dengan efek blur aktif; di HP lain latar dibuat lebih pekat agar tetap terbaca. Tema buatan sendiri yang aktif menimpa gaya ini."))
         ui.section(Lang.tr("Tema buatan sendiri"))
         val activeTheme = ThemeStore.active(this)
         val trows = ArrayList<View>()
@@ -146,12 +135,13 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Latar"))
         ui.card(
             ui.switchRow(Lang.tr("Latar tembus pandang (blur)"), pf, "material"),
+            ui.sliderRow(Lang.tr("Kekuatan blur"), pf, "bg_blur", 0, 100, 40, "%"),
             ui.sliderRow(Lang.tr("Opasitas latar"), pf, "bg_opacity", 30, 100, 100, "%"),
             ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
         )
         val blur = android.os.Build.VERSION.SDK_INT >= 31 &&
             (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled
-        ui.footer(Lang.tr(if (blur) "Blur di HP ini: aktif." else "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal."))
+        ui.footer(Lang.tr(if (blur) "Blur di HP ini: aktif. Kekuatan blur mengatur seberapa buram isi layar di belakang keyboard; Opasitas latar mengatur seberapa tembus pandang kacanya (makin kecil makin transparan)." else "Blur di HP ini: tidak tersedia, latar dibuat hampir pejal. Atur Opasitas latar untuk mengubah seberapa tembus pandang kacanya."))
         ui.section(Lang.tr("Bar sistem"))
         ui.card(ui.switchRow(Lang.tr("Sembunyikan bar bawah"), pf, "hide_ime_bar"))
         ui.footer(Lang.tr(if (android.os.Build.VERSION.SDK_INT >= 35)
