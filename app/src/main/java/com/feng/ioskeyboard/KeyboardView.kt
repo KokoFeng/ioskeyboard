@@ -270,7 +270,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun isLandNow() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    fun glassOn() = material
+    fun glassOn() = material || customTheme != null
     fun cornerPx(): Float = 40f * resources.displayMetrics.density
 
     private var cBgRes = 0xFF1F1F1F.toInt()
@@ -286,7 +286,9 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     /** Warna dan latar dari res/values(-night)/colors.xml dan res/drawable/keyboard_background.xml. */
-    private fun applyColors(isLight: Boolean) {
+    private fun applyColors(isLightIn: Boolean) {
+        val ct = customTheme
+        val isLight = if (ct != null) !ct.dark else isLightIn
         applyTheme(isLight)
         glassNow = glassOn()
         if (!glassNow) return
@@ -297,6 +299,85 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (!isLight) { cShadow = 0x38000000; cDiv = 0x30FFFFFF; cSug = 0xFFD6D6DB.toInt() }
         else { cDiv = 0x30000000; cSug = 0xFF4A4A50.toInt() }
         bgDrawable = try { tc.getDrawable(R.drawable.keyboard_background)?.mutate() } catch (_: Exception) { null }
+        if (ct != null) applyCustom(ct)
+    }
+
+    // ---------- tema buatan sendiri ----------
+    private var customTheme: KbTheme? = null
+    private var previewOnly = false
+    private var customBg: ThemeBg? = null
+    private var customPhoto: Bitmap? = null
+    private var customPhotoKey = ""
+    private val accImgs = HashMap<String, Bitmap?>()
+    private val pAcc = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { textAlign = Paint.Align.CENTER }
+
+    fun customActive() = customTheme != null
+    /** Blur jendela hanya dipakai bila latar memakai kaca bawaan. */
+    fun blurWanted(): Boolean = customTheme?.let { it.bgMode == 0 } ?: true
+
+    /** Dipakai editor tema: pratinjau memakai tema yang sedang diedit tanpa menyimpannya. */
+    fun setPreviewTheme(t: KbTheme?) {
+        previewOnly = true; customTheme = t
+        applyColors(light)
+        invalidate()
+    }
+
+    private fun al(c: Int, pct: Int) = (c and 0x00FFFFFF) or ((pct.coerceIn(0, 100) * 255 / 100) shl 24)
+    private fun lighten(c: Int) = Color.rgb(minOf(255, Color.red(c) + 45), minOf(255, Color.green(c) + 45), minOf(255, Color.blue(c) + 45))
+
+    private fun applyCustom(ct: KbTheme) {
+        cKey = al(ct.keyColor, ct.keyAlpha)
+        cFunc = al(ct.funcColor, ct.keyAlpha)
+        cFuncDown = al(ct.keyColor, (ct.keyAlpha + 28).coerceAtMost(100))
+        cFg = ct.textColor
+        cBlue = ct.accent; cBlueDown = lighten(ct.accent)
+        cHint = al(ct.textColor, 65); cSug = al(ct.textColor, 88); cDiv = al(ct.textColor, 20)
+        cShadow = if (ct.shadow) 0x44000000 else 0
+        val lum = (Color.red(ct.textColor) * 299 + Color.green(ct.textColor) * 587 + Color.blue(ct.textColor) * 114) / 1000
+        cPopup = if (lum > 140) 0xFF4A4A52.toInt() else 0xFFF2F2F7.toInt()
+        pStroke.color = cFg; pFill.color = cFg; pTxt.color = cFg
+        if (ct.bgMode != 0) {
+            val key = ct.photo + "|" + ct.blur + "|" + ct.bgMode
+            if (key != customPhotoKey) { customPhotoKey = key; customPhoto = if (ct.bgMode == 2) ThemeStore.loadPhoto(context, ct) else null }
+            customBg = ThemeBg(context, ct, customPhoto)
+        } else customBg = null
+    }
+
+    private fun accBitmap(n: String): Bitmap? {
+        if (accImgs.containsKey(n)) return accImgs[n]
+        accImgs[n] = null
+        exec.execute {
+            val b = try { BitmapFactory.decodeFile(ThemeStore.imageFile(context, n).path) } catch (_: Exception) { null }
+            post { accImgs[n] = b; invalidate() }
+        }
+        return null
+    }
+
+    private fun drawAccessories(c: Canvas, front: Boolean) {
+        val ct = customTheme ?: return
+        if (ct.accs.isEmpty() || page == 3 || page == 4 || searchMode) return
+        val w = width.toFloat(); val h = height.toFloat()
+        for (a in ct.accs) {
+            if (a.front != front) continue
+            val cx = a.x * w; val cy = a.y * h; val sz = a.size * w
+            c.save(); c.rotate(a.rot, cx, cy)
+            pAcc.color = Color.WHITE
+            pAcc.alpha = (a.alpha * 255).toInt().coerceIn(0, 255)
+            if (a.type == 0) {
+                repo.face?.let { pAcc.typeface = it }
+                pAcc.textSize = sz * 0.82f
+                c.drawText(a.value, cx, cy + pAcc.textSize * 0.35f, pAcc)
+            } else {
+                val b = accBitmap(a.value)
+                if (b != null) {
+                    val ar = b.width.toFloat() / b.height
+                    val dw = if (ar >= 1f) sz else sz * ar; val dh = if (ar >= 1f) sz / ar else sz
+                    rf.set(cx - dw / 2, cy - dh / 2, cx + dw / 2, cy + dh / 2)
+                    c.drawBitmap(b, null, rf, pAcc)
+                }
+            }
+            c.restore()
+        }
     }
 
     /** true = latar kaca digambar oleh jendela keyboard (juga di bawah bar navigasi), jadi view tidak menggambar latar sendiri. */
@@ -306,6 +387,8 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     /** Salinan latar kaca (warna + keburaman sesuai pengaturan) untuk dipasang sebagai latar jendela keyboard. */
     fun materialDrawable(): android.graphics.drawable.Drawable? {
         if (!glassOn()) return null
+        val ct = customTheme
+        if (ct != null && ct.bgMode != 0) return ThemeBg(context, ct, customPhoto)
         val d = try { bgDrawable?.constantState?.newDrawable()?.mutate() } catch (_: Exception) { null }
         if (d != null) { d.alpha = 255 * opacity / 100; return d }
         return android.graphics.drawable.GradientDrawable().apply {
@@ -326,6 +409,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     /** Latar memakai res/drawable/keyboard_background.xml; sudut bawahnya diletakkan di luar layar (hanya sudut atas membulat). */
     private fun drawBackground(c: Canvas) {
         val r = cornerPx()
+        val ct = customTheme
+        if (ct != null && ct.bgMode != 0) {
+            val bg = customBg
+            if (bg != null) { bg.setBounds(0, 0, width, height + (r * 2).toInt()); bg.draw(c); return }
+        }
         if (!glassNow) { rf.set(0f, 0f, width.toFloat(), height + r + 1f); pKey.color = cBg; c.drawRoundRect(rf, r, r, pKey); return }
         val d = bgDrawable
         if (d == null) { rf.set(0f, 0f, width.toFloat(), height + r + 1f); pKey.color = materialColor(); c.drawRoundRect(rf, r, r, pKey); return }
@@ -339,6 +427,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         material = prefs.getBoolean("material", true)
         opacity = prefs.getInt("bg_opacity", 100).coerceIn(30, 100)
+        if (!previewOnly) customTheme = ThemeStore.active(context)
         applyColors(t == 1 || (t == 2 && !sysDark))
         layouts.clear()
         searchEnabled = prefs.getBoolean("emoji_search", true)
@@ -371,7 +460,11 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun kh() = 120f * hf
     private fun iconCy() = if (wide) 332f * hf + iconDy * 0.4f else ky(838f) + iconDy
     private fun dw() = if (wide) LW else DW
-    private fun keyR() = if (glassNow) 13f * resources.displayMetrics.density / scale else if (wide) 14f else 21f
+    private fun keyR(): Float {
+        val ct = customTheme
+        if (ct != null) return (3f + ct.keyRadius * 0.23f) * resources.displayMetrics.density / scale
+        return if (glassNow) 13f * resources.displayMetrics.density / scale else if (wide) 14f else 21f
+    }
     private fun sugBottom() = if (wide) 92f * hf else ky(165f)
     private fun landPanelPx(w: Int): Float {
         val maxH = resources.displayMetrics.heightPixels * 0.55f - bottomInset
@@ -735,6 +828,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         syncGeometry()
         val s = scale
         if (!windowBg) drawBackground(c)
+        drawAccessories(c, false)
 
         val oh = oneHand != 0 && !land
         if (oh) { c.save(); c.translate(oneOff(), 0f); c.scale(ONE_F, 1f) }
@@ -765,6 +859,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         c.restore()
         if (land) c.restore()
         if (oh) { c.restore(); drawOneHandButton(c) }
+        drawAccessories(c, true)
     }
 
     private fun drawOneHandButton(c: Canvas) {

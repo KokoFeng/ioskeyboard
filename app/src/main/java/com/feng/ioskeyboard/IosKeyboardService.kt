@@ -319,7 +319,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         var drawn = false
         try {
             val glass = kv.glassOn()
-            blur = glass && Build.VERSION.SDK_INT >= 31 &&
+            blur = glass && kv.blurWanted() && Build.VERSION.SDK_INT >= 31 &&
                 (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
             val r = kv.cornerPx()
             // Latar kaca digambar oleh JENDELA (bukan view) supaya area bar navigasi di bawah keyboard

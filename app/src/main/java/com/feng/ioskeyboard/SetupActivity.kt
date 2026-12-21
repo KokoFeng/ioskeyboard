@@ -1,7 +1,6 @@
 package com.feng.ioskeyboard
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -125,6 +124,14 @@ class SetupActivity : Activity() {
             ui.segmentRow(Lang.tr("Tema"), arrayOf(Lang.tr("Gelap"), Lang.tr("Terang"), Lang.tr("Sistem")), pf.getInt("theme", 0)) { pf.edit().putInt("theme", it).apply() },
             ui.segmentRow(Lang.tr("Gaya font"), arrayOf(Lang.tr("Reguler"), "Bold"), pf.getInt("font_style", 0)) { pf.edit().putInt("font_style", it).apply(); window.decorView.post { recreate() } }
         )
+        ui.section(Lang.tr("Tema buatan sendiri"))
+        val activeTheme = ThemeStore.active(this)
+        val trows = ArrayList<View>()
+        trows.add(ui.checkRow(Lang.tr("Bawaan"), Lang.tr("Gelap, Terang, atau Sistem"), activeTheme == null) { ThemeStore.setActive(this, ""); recreate() })
+        for (t in ThemeStore.all(this)) trows.add(ui.checkRow(t.name, null, activeTheme?.id == t.id) { themeSheet(t) })
+        trows.add(ui.actionRow("+ " + Lang.tr("Buat tema baru"), ui.pal.accent) { startActivityForResult(Intent(this, ThemeEditorActivity::class.java), 31) })
+        ui.card(*trows.toTypedArray())
+        ui.footer(Lang.tr("Buat tema dengan foto atau gradasi sebagai latar, warna tombol sendiri, serta aksesori emoji atau stiker foto di atas keyboard."))
         ui.section(Lang.tr("Latar"))
         ui.card(
             ui.switchRow(Lang.tr("Latar tembus pandang (blur)"), pf, "material"),
@@ -210,11 +217,10 @@ class SetupActivity : Activity() {
         ui.section(Lang.tr("Emoji buatan"))
         ui.card(
             ui.actionRow(Lang.tr("Hapus semua emoji buatan"), pal.red) {
-                AlertDialog.Builder(this)
-                    .setTitle(Lang.tr("Hapus semua emoji buatan?"))
-                    .setMessage(Lang.tr("Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus."))
-                    .setPositiveButton(Lang.tr("Hapus")) { _, _ -> GenStore.clear(this) }
-                    .setNegativeButton(Lang.tr("Batal"), null).show()
+                IosDialog.alert(this, Lang.tr("Hapus semua emoji buatan?"),
+                    Lang.tr("Emoji gabungan yang disimpan di tab Terbaru akan dihapus. Stiker tidak ikut dihapus."),
+                    listOf(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL),
+                        IosDialog.Action(Lang.tr("Hapus"), IosDialog.DESTRUCTIVE) { GenStore.clear(this) }))
             }
         )
         ui.footer(Lang.tr("Buat emoji gabungan: ketik dua emoji lalu ketuk Gabungkan, atau pakai tombol Gabung di panel emoji."))
@@ -226,11 +232,9 @@ class SetupActivity : Activity() {
         ui.card(
             ui.switchRow(Lang.tr("Simpan riwayat clipboard"), pf, "clip_on"),
             ui.actionRow(Lang.tr("Hapus riwayat"), pal.red) {
-                AlertDialog.Builder(this)
-                    .setTitle(Lang.tr("Hapus riwayat clipboard?"))
-                    .setMessage(Lang.tr("Item yang disematkan tidak ikut dihapus."))
-                    .setPositiveButton(Lang.tr("Hapus")) { _, _ -> ClipStore.clearUnpinned(this) }
-                    .setNegativeButton(Lang.tr("Batal"), null).show()
+                IosDialog.alert(this, Lang.tr("Hapus riwayat clipboard?"), Lang.tr("Item yang disematkan tidak ikut dihapus."),
+                    listOf(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL),
+                        IosDialog.Action(Lang.tr("Hapus"), IosDialog.DESTRUCTIVE) { ClipStore.clearUnpinned(this) }))
             }
         )
         ui.footer(Lang.tr("Riwayat clipboard dan kata yang kamu ketik hanya disimpan di perangkat ini."))
@@ -249,6 +253,19 @@ class SetupActivity : Activity() {
             ui.sliderRow(Lang.tr("Putar nama di spasi"), pf, "name_rot", -30, 30, 0, "°")
         )
         ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
+    }
+
+    private fun themeSheet(t: KbTheme) {
+        IosDialog.sheet(this, t.name, null, listOf(
+            IosDialog.Action(Lang.tr("Pakai tema")) { ThemeStore.setActive(this, t.id); recreate() },
+            IosDialog.Action(Lang.tr("Edit")) { startActivityForResult(Intent(this, ThemeEditorActivity::class.java).putExtra("id", t.id), 31) },
+            IosDialog.Action(Lang.tr("Duplikat")) { ThemeStore.duplicate(this, t.id); recreate() },
+            IosDialog.Action(Lang.tr("Hapus"), IosDialog.DESTRUCTIVE) {
+                IosDialog.alert(this, Lang.tr("Hapus tema ini?"), Lang.tr("Tema dan gambarnya akan dihapus."), listOf(
+                    IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL),
+                    IosDialog.Action(Lang.tr("Hapus"), IosDialog.DESTRUCTIVE) { ThemeStore.delete(this, t.id); recreate() }))
+            },
+            IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL)))
     }
 
     private fun snippetPage(ui: Screen, pf: SharedPreferences) {
@@ -272,25 +289,24 @@ class SetupActivity : Activity() {
 
     private fun editSnippet(item: Snippets.Item?) {
         val d = resources.displayMetrics.density
-        val trig = android.widget.EditText(this).apply { hint = "/email"; setSingleLine(true); setText(item?.trigger ?: "/") }
-        val body = android.widget.EditText(this).apply {
-            hint = Lang.tr("Isi template"); minLines = 5; gravity = android.view.Gravity.TOP
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            setText(item?.text ?: "")
-        }
+        val trig = IosDialog.field(this, "/email", item?.trigger ?: "/")
+        val body = IosDialog.field(this, Lang.tr("Isi template"), item?.text ?: "", 5, true)
+        val err = IosDialog.errorText(this)
         val box = android.widget.LinearLayout(this).apply {
             orientation = android.widget.LinearLayout.VERTICAL
-            val p = (22 * d).toInt(); setPadding(p, (8 * d).toInt(), p, 0)
-            addView(trig); addView(body)
+            addView(trig)
+            addView(body, android.widget.LinearLayout.LayoutParams(-1, -2).apply { topMargin = (10 * d).toInt() })
+            addView(err)
         }
-        val b = android.app.AlertDialog.Builder(this).setTitle(if (item == null) Lang.tr("Snippet baru") else Lang.tr("Ubah snippet")).setView(box)
-            .setPositiveButton(Lang.tr("Simpan")) { _, _ ->
-                if (Snippets.put(this, item?.trigger, trig.text.toString(), body.text.toString())) recreate()
-                else android.widget.Toast.makeText(this, Lang.tr("Pemicu tidak valid atau sudah dipakai, atau isi kosong."), android.widget.Toast.LENGTH_LONG).show()
-            }
-            .setNegativeButton(Lang.tr("Batal"), null)
-        if (item != null) b.setNeutralButton(Lang.tr("Hapus")) { _, _ -> Snippets.remove(this, item.trigger); recreate() }
-        b.show()
+        var dlg: android.app.Dialog? = null
+        val save = IosDialog.Action(Lang.tr("Simpan"), IosDialog.BOLD, false) {
+            if (Snippets.put(this, item?.trigger, trig.text.toString(), body.text.toString())) { dlg?.dismiss(); recreate() }
+            else { err.text = Lang.tr("Pemicu tidak valid atau sudah dipakai, atau isi kosong."); err.visibility = View.VISIBLE }
+        }
+        val cancel = IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL)
+        val acts = if (item == null) listOf(cancel, save)
+            else listOf(save, IosDialog.Action(Lang.tr("Hapus"), IosDialog.DESTRUCTIVE) { Snippets.remove(this, item.trigger); recreate() }, cancel)
+        dlg = IosDialog.alert(this, if (item == null) Lang.tr("Snippet baru") else Lang.tr("Ubah snippet"), null, acts, box)
     }
 
     private fun accountPage(ui: Screen, pf: SharedPreferences) {
@@ -327,6 +343,7 @@ class SetupActivity : Activity() {
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == 31) { recreate(); return }
         if (req == 11 && res == RESULT_OK) {
             val u = data?.data
             if (u != null && Avatar.saveFromUri(this, u)) recreate()

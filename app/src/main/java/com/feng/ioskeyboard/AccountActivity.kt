@@ -2,7 +2,6 @@ package com.feng.ioskeyboard
 
 import android.animation.ObjectAnimator
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
@@ -209,16 +208,11 @@ class AccountActivity : Activity() {
         }
         qRow.setOnClickListener {
             cUser = user.text.toString()
-            val items = Array(presetQ.size + 1) { i -> if (i < presetQ.size) Lang.tr(presetQ[i]) else Lang.tr("Tulis pertanyaan sendiri…") }
-            AlertDialog.Builder(this).setTitle(Lang.tr("Pertanyaan keamanan")).setItems(items) { _, i ->
-                if (i < presetQ.size) { cQ = items[i]; render() }
-                else {
-                    val et = EditText(this).apply { hint = Lang.tr("Pertanyaanmu"); setSingleLine(true) }
-                    AlertDialog.Builder(this).setTitle(Lang.tr("Pertanyaan sendiri")).setView(et)
-                        .setPositiveButton("OK") { _, _ -> cQ = et.text.toString().trim(); render() }
-                        .setNegativeButton(Lang.tr("Batal"), null).show()
-                }
-            }.show()
+            val acts = ArrayList<IosDialog.Action>()
+            for (q in presetQ) { val t = Lang.tr(q); acts.add(IosDialog.Action(t) { cQ = t; render() }) }
+            acts.add(IosDialog.Action(Lang.tr("Tulis pertanyaan sendiri…")) { askCustomQuestion() })
+            acts.add(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL))
+            IosDialog.sheet(this, Lang.tr("Pertanyaan keamanan"), null, acts)
         }
         val ans = input(Lang.tr("Jawaban"), cA)
         val g = group(user, qRow, ans)
@@ -234,6 +228,13 @@ class AccountActivity : Activity() {
                 else -> { mode = Mode.CREATE2; render() }
             }
         }, Lang.tr("Batal")) { finishAffinity() }
+    }
+
+    private fun askCustomQuestion() {
+        val et = IosDialog.field(this, Lang.tr("Pertanyaanmu"), cQ)
+        IosDialog.alert(this, Lang.tr("Pertanyaan sendiri"), null, listOf(
+            IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL),
+            IosDialog.Action("OK", IosDialog.BOLD) { cQ = et.text.toString().trim(); render() }), et)
     }
 
     private fun createStep2(sheet: LinearLayout) {

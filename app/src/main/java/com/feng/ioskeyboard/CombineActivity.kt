@@ -278,33 +278,27 @@ class CombineActivity : Activity() {
     }
 
     private fun menu(anchor: View) {
-        val m = PopupMenu(this, anchor)
-        Composer.STYLE_NAMES.forEachIndexed { i, n -> m.menu.add(0, i, i, (if (opt.style == i) "✓ " else "") + Lang.tr(n)) }
-        m.menu.add(1, 10, 10, Lang.tr("Tukar urutan"))
-        m.menu.add(1, 11, 11, Lang.tr("Buat ulang"))
-        m.menu.add(1, 12, 12, Lang.tr("Salin gambar"))
-        m.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                in 0..5 -> { opt.style = item.itemId; regenerate(1000L) }
-                10 -> {
-                    val t = ea; ea = eb; eb = t
-                    val g = ga; ga = gb; gb = g
-                    view.a = ga?.bmp; view.b = gb?.bmp; srcRow.a = ga?.bmp; srcRow.b = gb?.bmp; srcRow.invalidate()
-                    regenerate(1000L)
-                }
-                11 -> {
-                    opt.scaleB = 0.85f + (Math.random().toFloat() * 0.5f)
-                    opt.dx = (Math.random().toFloat() - 0.5f) * 90f
-                    opt.dy = (Math.random().toFloat() - 0.5f) * 70f
-                    opt.rot = (Math.random().toFloat() - 0.5f) * 50f
-                    opt.mirror = Math.random() < 0.3
-                    regenerate(1000L)
-                }
-                12 -> copyImage()
-            }
-            true
+        val acts = ArrayList<IosDialog.Action>()
+        Composer.STYLE_NAMES.forEachIndexed { i, n ->
+            acts.add(IosDialog.Action((if (opt.style == i) "✓ " else "") + Lang.tr(n)) { opt.style = i; regenerate(1000L) })
         }
-        m.show()
+        acts.add(IosDialog.Action(Lang.tr("Tukar urutan")) {
+            val t = ea; ea = eb; eb = t
+            val g = ga; ga = gb; gb = g
+            view.a = ga?.bmp; view.b = gb?.bmp; srcRow.a = ga?.bmp; srcRow.b = gb?.bmp; srcRow.invalidate()
+            regenerate(1000L)
+        })
+        acts.add(IosDialog.Action(Lang.tr("Buat ulang")) {
+            opt.scaleB = 0.85f + (Math.random().toFloat() * 0.5f)
+            opt.dx = (Math.random().toFloat() - 0.5f) * 90f
+            opt.dy = (Math.random().toFloat() - 0.5f) * 70f
+            opt.rot = (Math.random().toFloat() - 0.5f) * 50f
+            opt.mirror = Math.random() < 0.3
+            regenerate(1000L)
+        })
+        acts.add(IosDialog.Action(Lang.tr("Salin gambar")) { copyImage() })
+        acts.add(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL))
+        IosDialog.sheet(this, null, null, acts)
     }
 
     private fun copyImage() {
