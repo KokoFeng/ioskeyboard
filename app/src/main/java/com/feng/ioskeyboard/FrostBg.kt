@@ -134,3 +134,44 @@ class BlurBg(private val ctx: Context, frame: Bitmap, private val rgb: Int, priv
         }
     }
 }
+
+/** Blur kotak 3 kali yang menjaga kanal alfa (untuk gambar berbagian transparan). Dipakai pada gambar kecil. */
+fun boxBlurArgb(srcBmp: Bitmap, r: Int): Bitmap {
+    val w = srcBmp.width; val h = srcBmp.height; val n = w * h
+    val px = IntArray(n); srcBmp.getPixels(px, 0, w, 0, 0, w, h)
+    val ch = Array(4) { IntArray(n) }
+    for (i in 0 until n) {
+        val p = px[i]; val a = p ushr 24
+        ch[0][i] = a
+        ch[1][i] = ((p shr 16) and 255) * a / 255
+        ch[2][i] = ((p shr 8) and 255) * a / 255
+        ch[3][i] = (p and 255) * a / 255
+    }
+    val tmp = IntArray(n)
+    for (c in ch) repeat(3) { boxPass1(c, tmp, w, h, r, true); boxPass1(tmp, c, w, h, r, false) }
+    for (i in 0 until n) {
+        val a = ch[0][i]
+        px[i] = if (a <= 0) 0 else {
+            val rr = (ch[1][i] * 255 / a).coerceIn(0, 255); val gg = (ch[2][i] * 255 / a).coerceIn(0, 255); val bb = (ch[3][i] * 255 / a).coerceIn(0, 255)
+            (a.coerceAtMost(255) shl 24) or (rr shl 16) or (gg shl 8) or bb
+        }
+    }
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    out.setPixels(px, 0, w, 0, 0, w, h)
+    return out
+}
+
+private fun boxPass1(s: IntArray, t: IntArray, w: Int, h: Int, r: Int, horiz: Boolean) {
+    val lines = if (horiz) h else w
+    val len = if (horiz) w else h
+    val div = 2 * r + 1
+    for (l in 0 until lines) {
+        fun idx(k: Int): Int { val kk = k.coerceIn(0, len - 1); return if (horiz) l * w + kk else kk * w + l }
+        var sum = 0
+        for (i in -r..r) sum += s[idx(i)]
+        for (i in 0 until len) {
+            t[idx(i)] = sum / div
+            sum += s[idx(i + r + 1)] - s[idx(i - r)]
+        }
+    }
+}

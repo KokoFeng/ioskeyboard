@@ -111,7 +111,7 @@ class BlurCaptureService : Service() {
         try {
             val now = SystemClock.uptimeMillis()
             // jangan ambil gambar saat keyboard tampil atau baru saja turun (animasi), dan batasi laju
-            if (kbShown || now - hiddenAt < 600L || now - lastAt < 250L) return
+            if (kbShown || now - hiddenAt < 600L || now - lastAt < 100L) return
             lastAt = now
             val pl = img.planes[0]
             val bw = pl.rowStride / pl.pixelStride

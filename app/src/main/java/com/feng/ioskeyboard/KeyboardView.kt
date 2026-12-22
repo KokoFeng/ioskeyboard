@@ -845,6 +845,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     override fun onDraw(c: Canvas) {
         syncGeometry()
         val s = scale
+        if (!capturing) panelUsed = false
         if (!windowBg) drawBackground(c)
         drawAccessories(c, false)
 
@@ -878,6 +879,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (land) c.restore()
         if (oh) { c.restore(); drawOneHandButton(c) }
         drawAccessories(c, true)
+        if (!capturing && !panelUsed) underBmp = null
     }
 
     private fun drawOneHandButton(c: Canvas) {
@@ -1259,13 +1261,57 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun menuBottom() = iconCy() - 55f * iconSz
     private fun menuTop() = menuBottom() - (menuRows() * menuRow() + 28f)
 
+    // ---------- panel popup kaca buram (menu tekan-lama, nada kulit, aksen huruf) ----------
+    private var underBmp: Bitmap? = null
+    private var underPending = false
+    private var panelUsed = false
+    private val panelPath = Path()
+    private val panelSrc = Rect()
+    private val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /** Gambar kecil isi keyboard (tanpa popup), diburamkan; jadi latar buram di dalam panel popup. */
+    private fun refreshUnder() {
+        if (width <= 0 || height <= 0) return
+        val k = 5
+        val bw = max(8, width / k); val bh = max(8, height / k)
+        val b = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(b); cv.scale(bw.toFloat() / width, bh.toFloat() / height)
+        capturing = true
+        try { draw(cv) } catch (_: Throwable) {} finally { capturing = false }
+        underBmp = boxBlurArgb(b, 2)
+    }
+
+    private fun drawGlassPanel(c: Canvas, r: RectF, rad: Float) {
+        panelUsed = true
+        val ub = underBmp
+        if (ub == null) {
+            if (!underPending) { underPending = true; post { refreshUnder(); underPending = false; invalidate() } }
+            pKey.color = cMenuBg; c.drawRoundRect(r, rad, rad, pKey); return
+        }
+        val s = scale
+        fun px(x: Float): Float {
+            var v = x * s
+            if (land) v += landOff
+            if (oneHand != 0 && !land) v = oneOff() + ONE_F * v
+            return v
+        }
+        val sx = ub.width.toFloat() / width; val sy = ub.height.toFloat() / height
+        panelSrc.set((px(r.left) * sx).toInt().coerceIn(0, ub.width - 1), (r.top * s * sy).toInt().coerceIn(0, ub.height - 1),
+            (px(r.right) * sx).toInt().coerceIn(1, ub.width), (r.bottom * s * sy).toInt().coerceIn(1, ub.height))
+        panelPath.reset(); panelPath.addRoundRect(r, rad, rad, Path.Direction.CW)
+        c.save(); c.clipPath(panelPath)
+        if (panelSrc.width() >= 1 && panelSrc.height() >= 1) c.drawBitmap(ub, panelSrc, r, panelPaint)
+        pKey.color = (cMenuBg and 0x00FFFFFF) or 0xC4000000.toInt()
+        c.drawRect(r, pKey)
+        c.restore()
+    }
+
     private fun drawMenu(c: Canvas) {
         val model = menuModel()
         val top = menuTop(); val mr = menuRow()
         val total = menuW() * menuCols(); val rows = menuRows()
         if (cShadow != 0) { pKey.color = cShadow; rf.set(MENU_L, top + 4f, MENU_L + total, menuBottom() + 4f); c.drawRoundRect(rf, 56f, 56f, pKey) }
-        pKey.color = cMenuBg
-        rf.set(MENU_L, top, MENU_L + total, menuBottom()); c.drawRoundRect(rf, 56f, 56f, pKey)
+        rf.set(MENU_L, top, MENU_L + total, menuBottom()); drawGlassPanel(c, rf, 56f)
         pTxt.textAlign = Paint.Align.LEFT; pTxt.textSize = if (land) 30f else ts(if (mr < 88f) 36f else 44f)
         for ((i, code) in model.withIndex()) {
             val y0 = top + 14f + (i % rows) * mr
@@ -1491,7 +1537,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun drawToneStrip(c: Canvas) {
         if (toneBase == null) return
         if (cShadow != 0) { pKey.color = cShadow; rf.set(toneRect.left, toneRect.top + 4f, toneRect.right, toneRect.bottom + 4f); c.drawRoundRect(rf, 44f, 44f, pKey) }
-        pKey.color = cMenuBg; c.drawRoundRect(toneRect, 44f, 44f, pKey)
+        drawGlassPanel(c, toneRect, 44f)
         pEmoji.textSize = ts(62f)
         for (i in toneVars.indices) {
             val cx = toneRect.left + 12f + i * 88f + 44f
@@ -1526,7 +1572,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     private fun drawAccentStrip(c: Canvas) {
         if (!accentActive) return
         if (cShadow != 0) { pKey.color = cShadow; rf.set(accentRect.left, accentRect.top + 4f, accentRect.right, accentRect.bottom + 4f); c.drawRoundRect(rf, 36f, 36f, pKey) }
-        pKey.color = cMenuBg; c.drawRoundRect(accentRect, 36f, 36f, pKey)
+        drawGlassPanel(c, accentRect, 36f)
         pTxt.textSize = ts(58f)
         for (i in accentList.indices) {
             val cx = accentRect.left + 12f + i * 86f + 43f
