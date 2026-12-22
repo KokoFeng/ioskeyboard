@@ -395,8 +395,18 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (!glassOn()) return null
         val ct = customTheme
         if (ct != null && ct.bgMode != 0) return ThemeBg(context, ct, customPhoto)
-        if (!realBlur) return FrostBg(context, cBgRes and 0x00FFFFFF, Color.alpha(cBgRes) / 255f, opacity,
-            prefs.getInt("bg_blur", 40).coerceIn(0, 100), light, Build.VERSION.SDK_INT >= 29)
+        if (!realBlur) {
+            val fr = BlurCaptureService.frame
+            if (BlurCaptureService.running && fr != null) {
+                val dm = android.util.DisplayMetrics()
+                @Suppress("DEPRECATION")
+                (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
+                return BlurBg(context, fr, cBgRes and 0x00FFFFFF, Color.alpha(cBgRes) / 255f * opacity / 100f,
+                    prefs.getInt("bg_blur", 40), (cornerPx() * 3).toInt(), dm.heightPixels, light)
+            }
+            return FrostBg(context, cBgRes and 0x00FFFFFF, Color.alpha(cBgRes) / 255f, opacity,
+                prefs.getInt("bg_blur", 40).coerceIn(0, 100), light)
+        }
         val d = try { bgDrawable?.constantState?.newDrawable()?.mutate() } catch (_: Exception) { null }
         if (d != null) { d.alpha = 255 * opacity / 100; return d }
         return android.graphics.drawable.GradientDrawable().apply {

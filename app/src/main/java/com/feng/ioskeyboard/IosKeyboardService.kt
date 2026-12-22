@@ -260,6 +260,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        BlurCaptureService.kbShown = true
         if (::kv.isInitialized) kv.visibility = View.VISIBLE
         applyMaterial(); applyImeBar(); applyNavBar(true)
     }
@@ -267,6 +268,8 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     /** Saat jendela keyboard disembunyikan (mis. membuka Recents) isinya langsung disembunyikan agar tidak tergambar di posisi yang salah. */
     override fun onWindowHidden() {
         super.onWindowHidden()
+        BlurCaptureService.kbShown = false
+        BlurCaptureService.hiddenAt = android.os.SystemClock.uptimeMillis()
         if (::kv.isInitialized) kv.visibility = View.INVISIBLE
     }
 
@@ -390,6 +393,13 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
                 if (nf != f) w.decorView.systemUiVisibility = nf
             }
         } catch (_: Exception) {}
+    }
+
+    /** Berhenti mengambil gambar layar begitu keyboard diminta tampil (supaya keyboard sendiri tidak ikut terambil). */
+    override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean {
+        val r = super.onShowInputRequested(flags, configChange)
+        if (r) BlurCaptureService.kbShown = true
+        return r
     }
 
     override fun onStartInputView(ei: EditorInfo, restarting: Boolean) {

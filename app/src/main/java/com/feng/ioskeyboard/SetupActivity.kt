@@ -137,11 +137,15 @@ class SetupActivity : Activity() {
             ui.switchRow(Lang.tr("Latar tembus pandang (blur)"), pf, "material"),
             ui.sliderRow(Lang.tr("Kekuatan blur"), pf, "bg_blur", 0, 100, 40, "%"),
             ui.sliderRow(Lang.tr("Opasitas latar"), pf, "bg_opacity", 30, 100, 100, "%"),
+            ui.toggleRow(Lang.tr("Blur sungguhan (rekam layar)"), BlurCaptureService.running) { on ->
+                if (on) askBlurCapture() else { BlurCaptureService.stop(this); refreshSoon() }
+            },
             ui.switchRow(Lang.tr("Bar bawah ikut warna keyboard"), pf, "nav_follow")
         )
         val blur = android.os.Build.VERSION.SDK_INT >= 31 &&
             (getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).isCrossWindowBlurEnabled
         ui.footer(Lang.tr(when {
+            BlurCaptureService.running && !blur -> "Mode latar: blur sungguhan lewat gambar layar kecil (aktif). Gambar hanya di memori. Matikan saklar atau notifikasinya untuk berhenti."
             blur -> "Mode latar: blur sungguhan (isi layar di belakang keyboard ikut diburamkan). Kekuatan blur mengatur seberapa buram; Opasitas latar mengatur seberapa tembus pandang kacanya."
             android.os.Build.VERSION.SDK_INT >= 29 -> "Mode latar: kaca berkabut. HP ini tidak mendukung blur sungguhan (edisi Go dan sebagian HP memang mematikannya), jadi kaca dibuat berkabut: makin besar Kekuatan blur, makin tersamar detail di belakang keyboard, ditambah kilau dan butiran halus. Ini bukan blur asli."
             else -> "Mode latar: kaca tipis (Android 9 ke bawah). Tanpa blur sungguhan; Kekuatan blur membuat kaca lebih berkabut dan Opasitas latar mengatur tembus pandangnya."
@@ -260,6 +264,41 @@ class SetupActivity : Activity() {
         ui.footer(Lang.tr("Nama muncul di tombol spasi dan/atau di bagian atas halaman ini. Kemiringan huruf: negatif miring ke kiri, positif miring ke kanan (seperti huruf miring). Putar: mengangkat sisi kanan atau kiri."))
     }
 
+    private fun refreshSoon() { android.os.Handler(mainLooper).postDelayed({ recreate() }, 700) }
+
+    private fun askBlurCapture() {
+        IosDialog.alert(this, Lang.tr("Blur sungguhan lewat rekam layar"),
+            Lang.tr("HP ini tidak punya blur jendela, jadi keyboard bisa memburamkan isi layar dengan mengambil gambar layar berukuran sangat kecil (1/10) saat keyboard tersembunyi. Gambar hanya ada di memori, tidak disimpan, dan tidak dikirim ke mana pun. Android akan menampilkan izin rekam layar dan notifikasi tetap selama fitur aktif. Aplikasi yang memblokir tangkapan layar (misalnya bank) akan terlihat hitam dan memburamkan jadi gelap. Pilih rekam seluruh layar."),
+            listOf(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL) { recreate() },
+                IosDialog.Action(Lang.tr("Lanjutkan"), IosDialog.BOLD) { requestProjection() })
+        ).setOnCancelListener { recreate() }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun requestProjection() {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 52)
+            return
+        }
+        launchProjection()
+    }
+
+    private fun launchProjection() {
+        try {
+            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+            val i = if (android.os.Build.VERSION.SDK_INT >= 34)
+                mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+            else mpm.createScreenCaptureIntent()
+            startActivityForResult(i, 51)
+        } catch (_: Exception) { recreate() }
+    }
+
+    override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(req, perms, res)
+        if (req == 52) launchProjection()   // lanjut walau notifikasi ditolak
+    }
+
     private fun themeSheet(t: KbTheme) {
         IosDialog.sheet(this, t.name, null, listOf(
             IosDialog.Action(Lang.tr("Pakai tema")) { ThemeStore.setActive(this, t.id); recreate() },
@@ -349,6 +388,10 @@ class SetupActivity : Activity() {
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
         if (req == 31) { recreate(); return }
+        if (req == 51) {
+            if (res == RESULT_OK && data != null) BlurCaptureService.start(this, res, data)
+            refreshSoon(); return
+        }
         if (req == 11 && res == RESULT_OK) {
             val u = data?.data
             if (u != null && Avatar.saveFromUri(this, u)) recreate()
