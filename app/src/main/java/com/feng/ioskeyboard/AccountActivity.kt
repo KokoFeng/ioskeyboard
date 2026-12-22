@@ -37,6 +37,44 @@ class AccountActivity : Activity() {
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
 
+    /** Ikon mata: terbuka = teks terlihat, bergaris = teks disembunyikan. */
+    private class EyeView(c: android.content.Context, private val color: Int) : View(c) {
+        var showing = false
+            set(v) { field = v; invalidate() }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private val path = android.graphics.Path()
+        override fun onDraw(c: Canvas) {
+            val d = resources.displayMetrics.density
+            p.color = color; p.strokeWidth = 2f * d; p.style = Paint.Style.STROKE
+            val cx = width / 2f; val cy = height / 2f; val hw = 11f * d; val hh = 7.5f * d
+            path.reset(); path.moveTo(cx - hw, cy)
+            path.quadTo(cx, cy - hh * 1.9f, cx + hw, cy); path.quadTo(cx, cy + hh * 1.9f, cx - hw, cy)
+            c.drawPath(path, p)
+            p.style = Paint.Style.FILL; c.drawCircle(cx, cy, 3f * d, p); p.style = Paint.Style.STROKE
+            if (!showing) c.drawLine(cx - 9f * d, cy + 9f * d, cx + 9f * d, cy - 9f * d, p)
+        }
+    }
+
+    /** Membungkus kolom isian dengan ikon mata di kanan untuk melihat atau menyembunyikan isinya. */
+    private fun eye(et: EditText, masked: Boolean): View {
+        var hidden = masked
+        val ev = EyeView(this, pal.sub).apply { showing = !masked }
+        et.setPadding(dp(18f), dp(17f), 0, dp(17f))
+        fun refresh() {
+            val sel = et.selectionEnd
+            et.inputType = InputType.TYPE_CLASS_TEXT or
+                (if (hidden) InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+            et.typeface = Fonts.main(this)
+            et.setSelection(sel.coerceIn(0, et.text.length))
+            ev.showing = !hidden
+        }
+        ev.setOnClickListener { hidden = !hidden; refresh() }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(et, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(ev, LinearLayout.LayoutParams(dp(52f), dp(52f)))
+        return row
+    }
+
     /** Ikon bulat biru dengan huruf i. */
     private class InfoIcon(c: android.content.Context, private val color: Int) : View(c) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -215,7 +253,7 @@ class AccountActivity : Activity() {
             IosDialog.sheet(this, Lang.tr("Pertanyaan keamanan"), null, acts)
         }
         val ans = input(Lang.tr("Jawaban"), cA)
-        val g = group(user, qRow, ans)
+        val g = group(eye(user, false), qRow, ans)
         sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
         val err = errView(); sheet.addView(err)
         addButtons(sheet, Lang.tr("Lanjut"), {
@@ -240,7 +278,7 @@ class AccountActivity : Activity() {
     private fun createStep2(sheet: LinearLayout) {
         addHeader(sheet, Lang.tr("Buat Password"), Lang.tr("Password minimal 6 karakter."))
         val p1 = pw(Lang.tr("Password")); val p2 = pw(Lang.tr("Ulangi password"))
-        val g = group(p1, p2)
+        val g = group(eye(p1, true), eye(p2, true))
         sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
         val err = errView(); sheet.addView(err)
         addButtons(sheet, Lang.tr("Buat Akun"), {
@@ -259,7 +297,7 @@ class AccountActivity : Activity() {
         addHeader(sheet, Lang.tr("Password Akun KeyOS"), Lang.tr("Masukkan password akun KeyOS untuk melanjutkan."))
         val user = input(Lang.tr("Nama pengguna"), Account.username(this))
         val pass = pw(Lang.tr("Password"))
-        val g = group(user, pass)
+        val g = group(eye(user, false), eye(pass, true))
         sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
         val err = errView(); sheet.addView(err)
         val forgot = LinearLayout(this).apply {
@@ -298,7 +336,7 @@ class AccountActivity : Activity() {
     private fun reset(sheet: LinearLayout) {
         addHeader(sheet, Lang.tr("Password Baru"), Lang.tr("Buat password baru, minimal 6 karakter."))
         val p1 = pw(Lang.tr("Password baru")); val p2 = pw(Lang.tr("Ulangi password"))
-        val g = group(p1, p2)
+        val g = group(eye(p1, true), eye(p2, true))
         sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
         val err = errView(); sheet.addView(err)
         addButtons(sheet, Lang.tr("Simpan"), {
