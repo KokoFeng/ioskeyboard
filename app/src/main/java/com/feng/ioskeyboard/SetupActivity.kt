@@ -12,6 +12,9 @@ import android.view.View
 /** Aplikasi pengaturan: halaman utama berisi kategori, tiap kategori punya halaman sendiri. */
 class SetupActivity : Activity() {
     private var builtCode = ""
+    private var builtTheme = -1
+    private var backupPw = ""
+    private fun appThemePref() = getSharedPreferences("kb", Context.MODE_PRIVATE).getInt("app_theme", 0)
     private var blocked = false
 
     override fun onCreate(b: Bundle?) {
@@ -19,6 +22,7 @@ class SetupActivity : Activity() {
         Lang.load(this)
         if (Guard.blockIfTampered(this)) { blocked = true; return }
         builtCode = Lang.code
+        builtTheme = appThemePref()
         val pf = getSharedPreferences("kb", Context.MODE_PRIVATE)
         val page = intent.getStringExtra("page") ?: "main"
         if (page == "main") {
@@ -119,6 +123,11 @@ class SetupActivity : Activity() {
 
     private fun lookPage(ui: Screen, pf: SharedPreferences) {
         ui.title(Lang.tr("Tampilan"))
+        ui.section(Lang.tr("Tema aplikasi"))
+        ui.card(ui.segmentRow(Lang.tr("Tampilan aplikasi"), arrayOf(Lang.tr("Sistem"), Lang.tr("Terang"), Lang.tr("Gelap")), pf.getInt("app_theme", 0)) {
+            pf.edit().putInt("app_theme", it).apply(); recreate()
+        })
+        ui.footer(Lang.tr("Mengatur tampilan aplikasi KeyOS ini (pengaturan, login, editor). Tema keyboard diatur terpisah di bawah."))
         ui.section(Lang.tr("Tema"))
         ui.card(
             ui.segmentRow(Lang.tr("Tema"), arrayOf(Lang.tr("Gelap"), Lang.tr("Terang"), Lang.tr("Sistem")), pf.getInt("theme", 0)) { pf.edit().putInt("theme", it).apply() },
@@ -299,6 +308,30 @@ class SetupActivity : Activity() {
         if (req == 52) launchProjection()   // lanjut walau notifikasi ditolak
     }
 
+    private fun askBackup() {
+        val f = IosDialog.field(this, Lang.tr("Password"))
+        f.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val err = IosDialog.errorText(this)
+        val box = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL; addView(f); addView(err) }
+        var dlg: android.app.Dialog? = null
+        dlg = IosDialog.alert(this, Lang.tr("Buat cadangan"),
+            Lang.tr("Masukkan password akunmu. Cadangan dienkripsi dengan password ini, dan password yang sama dibutuhkan untuk memulihkannya."),
+            listOf(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL),
+                IosDialog.Action(Lang.tr("Lanjut"), IosDialog.BOLD, false) {
+                    val pw = f.text.toString()
+                    if (Account.checkPassword(this, Account.username(this), pw)) { backupPw = pw; dlg?.dismiss(); startBackupPicker() }
+                    else { err.text = if (Account.lockLeft() > 0) Lang.tr("Terlalu banyak percobaan. Coba lagi dalam %d detik.").format(Account.lockLeft()) else Lang.tr("Password salah."); err.visibility = View.VISIBLE }
+                }), box)
+    }
+
+    private fun startBackupPicker() {
+        val name = "KeyOS-cadangan-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".keyosbak"
+        try {
+            startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, name), 61)
+        } catch (_: Exception) { backupPw = ""; android.widget.Toast.makeText(this, Lang.tr("Gagal menyimpan cadangan."), android.widget.Toast.LENGTH_LONG).show() }
+    }
+
     private fun themeSheet(t: KbTheme) {
         IosDialog.sheet(this, t.name, null, listOf(
             IosDialog.Action(Lang.tr("Pakai tema")) { ThemeStore.setActive(this, t.id); recreate() },
@@ -377,6 +410,9 @@ class SetupActivity : Activity() {
             ui.infoRow(Lang.tr("Pertanyaan keamanan"), Account.question(this))
         )
         ui.footer(Lang.tr("Password dan jawaban pertanyaan keamanan disimpan sebagai hash, tidak bisa dibaca ulang."))
+        ui.section(Lang.tr("Cadangan"))
+        ui.card(ui.actionRow(Lang.tr("Buat cadangan…"), ui.pal.accent) { askBackup() })
+        ui.footer(Lang.tr("Cadangan berisi semua tema, snippet, pengaturan, foto profil, dan akunmu, dienkripsi dengan passwordmu. Untuk memakainya lagi di HP ini atau HP lain, pilih Pulihkan dari cadangan di layar masuk."))
         ui.section(Lang.tr("Keamanan"))
         ui.card(ui.actionRow(Lang.tr("Kunci sekarang"), ui.pal.accent) {
             Account.unlocked = false
@@ -388,6 +424,19 @@ class SetupActivity : Activity() {
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
         if (req == 31) { recreate(); return }
+        if (req == 61) {
+            val u = data?.data
+            if (res == RESULT_OK && u != null) {
+                val ok = try {
+                    val b = Backup.create(this, backupPw)
+                    contentResolver.openOutputStream(u)?.use { it.write(b) }
+                    true
+                } catch (_: Exception) { false }
+                android.widget.Toast.makeText(this, Lang.tr(if (ok) "Cadangan tersimpan." else "Gagal menyimpan cadangan."), android.widget.Toast.LENGTH_LONG).show()
+            }
+            backupPw = ""
+            return
+        }
         if (req == 51) {
             if (res == RESULT_OK && data != null) BlurCaptureService.start(this, res, data)
             refreshSoon(); return
@@ -419,6 +468,6 @@ class SetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // bahasa diganti dari layar Bahasa -> muat ulang tampilan
-        if (!blocked && builtCode != Lang.code) recreate()
+        if (!blocked && (builtCode != Lang.code || builtTheme != appThemePref())) recreate()
     }
 }

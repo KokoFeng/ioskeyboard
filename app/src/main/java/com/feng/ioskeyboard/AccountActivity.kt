@@ -34,6 +34,7 @@ class AccountActivity : Activity() {
     private var cQ = ""
     private var cA = ""
     private var pendingAvatar: android.graphics.Bitmap? = null
+    private var restoreBytes: ByteArray? = null
 
     private fun dp(v: Float) = (v * resources.displayMetrics.density).toInt()
 
@@ -101,10 +102,8 @@ class AccountActivity : Activity() {
     private fun render() {
         window.statusBarColor = backdrop()
         window.navigationBarColor = pal.card
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !pal.dark) {
-            val d = window.decorView
-            d.systemUiVisibility = d.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        }
+        applySystemBars(pal)
+        window.statusBarColor = backdrop(); window.navigationBarColor = pal.card
         val root = FrameLayout(this).apply { setBackgroundColor(backdrop()) }
         val r = dp(38f).toFloat()
         val sheet = LinearLayout(this).apply {
@@ -159,11 +158,44 @@ class AccountActivity : Activity() {
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         super.onActivityResult(req, res, data)
+        if (req == 62 && res == RESULT_OK) {
+            val u = data?.data ?: return
+            val b = try { contentResolver.openInputStream(u)?.use { it.readBytes() } } catch (_: Exception) { null }
+            if (b == null || b.size > 150_000_000) { android.widget.Toast.makeText(this, Lang.tr("Berkas cadangan tidak bisa dibaca."), android.widget.Toast.LENGTH_LONG).show(); return }
+            restoreBytes = b
+            askRestorePassword()
+            return
+        }
         if (req == 21 && res == RESULT_OK) {
             val u = data?.data ?: return
             val b = Avatar.decodeSquare(this, u)
             if (b != null) { pendingAvatar = b; render() }
         }
+    }
+
+    /** Tautan "Pulihkan dari cadangan": memulihkan tema, snippet, pengaturan, dan akun dari berkas cadangan. */
+    private fun restoreLink(): View = TextView(this).apply {
+        text = Lang.tr("Pulihkan dari cadangan"); textSize = 17f; setTextColor(pal.accent)
+        setPadding(dp(4f), dp(18f), dp(4f), dp(4f))
+        setOnClickListener {
+            try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 62) } catch (_: Exception) {}
+        }
+    }
+
+    private fun askRestorePassword() {
+        val f = IosDialog.field(this, Lang.tr("Password"))
+        f.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        val err = IosDialog.errorText(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(f); addView(err) }
+        var dlg: android.app.Dialog? = null
+        dlg = IosDialog.alert(this, Lang.tr("Pulihkan cadangan"),
+            Lang.tr("Masukkan password akun yang dipakai saat membuat cadangan. Tema, snippet, pengaturan, foto profil, dan akun di HP ini akan diganti dengan isi cadangan."),
+            listOf(IosDialog.Action(Lang.tr("Batal"), IosDialog.CANCEL) { restoreBytes = null },
+                IosDialog.Action(Lang.tr("Pulihkan"), IosDialog.BOLD, false) {
+                    val b = restoreBytes
+                    if (b != null && Backup.restore(this, b, f.text.toString())) { dlg?.dismiss(); restoreBytes = null; goMain() }
+                    else { err.text = Lang.tr("Password salah atau berkas cadangan rusak."); err.visibility = View.VISIBLE }
+                }), box)
     }
 
     private fun addHeader(sheet: LinearLayout, t: String, sub: String?) {
@@ -256,6 +288,7 @@ class AccountActivity : Activity() {
         val g = group(eye(user, false), qRow, ans)
         sheet.addView(g, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(26f) })
         val err = errView(); sheet.addView(err)
+        sheet.addView(restoreLink(), LinearLayout.LayoutParams(-2, -2))
         addButtons(sheet, Lang.tr("Lanjut"), {
             val u = user.text.toString().trim(); val a = ans.text.toString().trim()
             cUser = u; cA = a
@@ -308,6 +341,7 @@ class AccountActivity : Activity() {
             setOnClickListener { mode = Mode.FORGOT; render() }
         }
         sheet.addView(forgot, LinearLayout.LayoutParams(-2, -2))
+        sheet.addView(restoreLink(), LinearLayout.LayoutParams(-2, -2))
         addButtons(sheet, Lang.tr("Masuk"), {
             if (Account.lockLeft() > 0) showErr(err, g, lockMsg())
             else if (Account.checkPassword(this, user.text.toString(), pass.text.toString())) goMain()

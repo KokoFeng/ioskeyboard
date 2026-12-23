@@ -38,8 +38,22 @@ class Palette(val dark: Boolean) {
 fun Context.dp(v: Float): Float = v * resources.displayMetrics.density
 fun Context.sp(v: Float): Float = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
 
-fun Context.palette(): Palette =
-    Palette((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+/** Palet aplikasi: pengaturan "Tema aplikasi" (0 sistem, 1 terang, 2 gelap) menentukan terang atau gelap. */
+fun Context.palette(): Palette {
+    val sysDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+    return Palette(when (getSharedPreferences("kb", Context.MODE_PRIVATE).getInt("app_theme", 0)) { 1 -> false; 2 -> true; else -> sysDark })
+}
+
+/** Menyamakan latar jendela dan ikon bar status/navigasi dengan palet (terang atau gelap), dua arah. */
+@Suppress("DEPRECATION")
+fun Activity.applySystemBars(pal: Palette) {
+    window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.bg))
+    var f = window.decorView.systemUiVisibility
+    f = if (pal.dark) f and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() else f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+    if (android.os.Build.VERSION.SDK_INT >= 26)
+        f = if (pal.dark) f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv() else f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+    window.decorView.systemUiVisibility = f
+}
 
 class IosSwitch(c: Context, private val pal: Palette, on: Boolean, private val onChange: (Boolean) -> Unit) : View(c) {
     var isOn = on
@@ -227,9 +241,7 @@ class Screen(private val act: Activity, val pal: Palette) {
             act.window.navigationBarColor = pal.bg
         }
         if (android.os.Build.VERSION.SDK_INT >= 29) act.window.isNavigationBarContrastEnforced = false
-        var f = act.window.decorView.systemUiVisibility
-        if (!pal.dark) f = f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or (if (android.os.Build.VERSION.SDK_INT >= 26) View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0)
-        act.window.decorView.systemUiVisibility = f
+        act.applySystemBars(pal)
     }
 
     private fun applyInsets(top: Int, bottom: Int) {

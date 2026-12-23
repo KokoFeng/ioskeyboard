@@ -141,6 +141,7 @@ object ThemeStore {
         } catch (_: Exception) {}
     }
 
+    @Synchronized fun reset() { list = null }
     @Synchronized fun all(c: Context): List<KbTheme> = ensure(c).toList()
     @Synchronized fun get(c: Context, id: String): KbTheme? = ensure(c).firstOrNull { it.id == id }
 

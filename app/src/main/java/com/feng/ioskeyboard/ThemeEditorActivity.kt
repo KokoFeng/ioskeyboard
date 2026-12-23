@@ -133,11 +133,7 @@ class ThemeEditorActivity : Activity() {
         pal = palette()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         window.statusBarColor = pal.bg; window.navigationBarColor = pal.bg
-        if (android.os.Build.VERSION.SDK_INT >= 26 && !pal.dark) {
-            val d = window.decorView; d.systemUiVisibility = d.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        } else if (!pal.dark) {
-            val d = window.decorView; d.systemUiVisibility = d.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
+        applySystemBars(pal)
         val existing = intent.getStringExtra("id")?.let { ThemeStore.get(this, it) }
         isNew = existing == null
         theme = existing?.copy() ?: ThemeStore.fresh(this)

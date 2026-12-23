@@ -45,6 +45,7 @@ object Snippets {
         } catch (_: Exception) {}
     }
 
+    @Synchronized fun reset() { items = null }
     @Synchronized fun list(c: Context): List<Item> = ensure(c).toList()
 
     /** Pemicu harus diawali "/", huruf kecil/angka/garis bawah saja, 2 sampai 20 karakter. */
