@@ -63,12 +63,13 @@ object SugExtra {
     fun digitsFor(w: String): String? = NUMS[w.lowercase()]?.toString()
     fun wordFor(d: String, lang: Int): String? {
         val n = d.toIntOrNull() ?: return null
+        if (lang == Langs.HI) return null
         if (d.length > 2 || n !in 0..10) return null
         return if (lang == Langs.EN) EN[n] else ID[n]
     }
     /** 1000000 -> 1.000.000 (Indonesia) atau 1,000,000 (English). */
     fun grouped(d: String, lang: Int): String? {
-        if (d.length < 4 || d.length > 15 || d[0] == '0') return null
+        if (lang == Langs.HI || d.length < 4 || d.length > 15 || d[0] == '0') return null
         val sep = if (lang == Langs.EN) ',' else '.'
         val sb = StringBuilder()
         d.forEachIndexed { i, ch -> if (i > 0 && (d.length - i) % 3 == 0) sb.append(sep); sb.append(ch) }

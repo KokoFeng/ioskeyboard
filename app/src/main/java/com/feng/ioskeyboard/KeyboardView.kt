@@ -222,6 +222,18 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         "n" to "ñ ń", "o" to "ô ö ò ó œ ø ō õ", "s" to "ß ś š", "u" to "û ü ù ú ū", "y" to "ÿ ý", "z" to "ž ź ż")
     private val ALT_ES = mapOf("a" to "á à ä â", "e" to "é è ë ê", "i" to "í ì ï î", "o" to "ó ò ö ô", "u" to "ú ü ù û", "n" to "ñ", "c" to "ç", "?" to "¿", "!" to "¡")
     private val ALT_RU = mapOf("е" to "ё", "ь" to "ъ")
+    // Hindi (InScript): baris normal dan baris saat shift aktif
+    private val HI1 = "ौ ै ा ी ू ब ह ग द ज ड".split(' ')
+    private val HI2 = "ो े ् ि ु प र क त च ट".split(' ')
+    private val HI3 = "ं म न व ल स य ृ".split(' ')
+    private val HI_SHIFT: Map<String, String> =
+        (HI1 + HI2 + HI3).zip("औ ऐ आ ई ऊ भ ङ घ ध झ ढ ओ ए अ इ उ फ ञ ख थ छ ठ ँ ण ष ळ श ॉ ऑ ऋ".split(' ')).toMap()
+    private val ALT_HI = mapOf("ं" to "ँ ः ऽ", "ज" to "ज़ ज्ञ", "क" to "क़ क्ष", "त" to "त्र", "स" to "श ष श्र",
+        "ड" to "ड़", "ढ" to "ढ़", "फ" to "फ़", "ख" to "ख़", "ग" to "ग़", "र" to "ऱ ॅ", "ृ" to "ॄ ऋ", "न" to "ऩ ण", "य" to "य़", "द" to "। ॥ ़")
+
+    /** Huruf yang benar-benar ditampilkan/diketik (Hindi: shift menukar ke set karakter kedua). */
+    private fun hi(label: String): String = if (langIdx == Langs.HI && page == 0 && shift != 0) HI_SHIFT[label] ?: label else label
+
     private val ALT_AR = mapOf("ا" to "أ إ آ ء", "و" to "ؤ", "ي" to "ئ ى", "ه" to "ة")
     private var toneBase: String? = null
     private var toneVars: List<String> = emptyList()
@@ -531,6 +543,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 k += spread(letters("ЯЧСМИТЬБЮ"), 376f, 1492f, y3)
                 k += fn("del", DEL, 1504f, y3, 128f)
             }
+            Langs.HI -> {
+                k += spread(HI1, x0, x1, y1, 10f)
+                k += spread(HI2, x0, x1, y2, 10f)
+                k += fn("shift", SHIFT, x0, y3, 128f)
+                k += spread(HI3, 376f, 1492f, y3, 10f)
+                k += fn("del", DEL, 1504f, y3, 128f)
+            }
             Langs.AR -> {
                 k += spread(letters("ضصثقفغعهخحجد"), x0, x1, y1, 10f)
                 k += spread(letters("شسيبلاتنمكطذ"), x0, x1, y2, 10f)
@@ -550,7 +569,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             k += spread(letters(if (p == 1) "1234567890" else "[]{}#%^*+="), x0, x1, y1)
             k += spread(letters(if (p == 1) "-/:;()$&@\"" else "_\\|~<>€£¥•"), x0, x1, y2)
             k += fn(if (p == 1) "#+=" else "123", SYM, x0, y3, 172f)
-            k += spread(if (langIdx == Langs.AR) listOf(".", "،", "؟", "!", "'") else listOf(".", ",", "?", "!", "'"), 450f, 1418f, y3)
+            k += spread(if (langIdx == Langs.AR) listOf(".", "،", "؟", "!", "'") else if (langIdx == Langs.HI) listOf("।", ",", "?", "!", ".") else listOf(".", ",", "?", "!", "'"), 450f, 1418f, y3)
             k += fn("del", DEL, x1 - 172f, y3, 172f)
         }
         k += if (p == 0) fn("123", NUM, x0, y4, 270f) else fn("ABC", ABC, x0, y4, 270f)
@@ -679,6 +698,13 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                         k += fitRow("ЯЧСМИТЬБЮ".map { it.toString() }, 152f, 925f, 479f, 10f)
                         k += Key("del", DEL, 937f, ky(479f), 123f, kh(), K_FUNC)
                     }
+                    Langs.HI -> {
+                        k += fitRow(HI1, 20f, 1060f, 182f, 10f)
+                        k += fitRow(HI2, 20f, 1060f, 331f, 10f)
+                        k += Key("shift", SHIFT, 20f, ky(479f), 121f, kh(), K_FUNC)
+                        k += fitRow(HI3, 152f, 925f, 479f, 10f)
+                        k += Key("del", DEL, 937f, ky(479f), 123f, kh(), K_FUNC)
+                    }
                     Langs.AR -> {
                         k += fitRow("ضصثقفغعهخحجد".map { it.toString() }, 20f, 1060f, 182f, 8f)
                         k += fitRow("شسيبلاتنمكطذ".map { it.toString() }, 20f, 1060f, 331f, 8f)
@@ -702,7 +728,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 k += row(r1.map { it.toString() }, 20f, 105.6f, 88f, 182f)
                 k += row(r2.map { it.toString() }, 20f, 105.6f, 88f, 331f)
                 k += Key(if (p == 1) "#+=" else "123", SYM, 20f, ky(479f), 121f, kh(), K_FUNC)
-                k += row(if (langIdx == Langs.AR) listOf(".", "،", "؟", "!", "'") else listOf(".", ",", "?", "!", "'"), 188f, 144f, 126f, 479f)
+                k += row(if (langIdx == Langs.AR) listOf(".", "،", "؟", "!", "'") else if (langIdx == Langs.HI) listOf("।", ",", "?", "!", ".") else listOf(".", ",", "?", "!", "'"), 188f, 144f, 126f, 479f)
                 k += Key("del", DEL, 937f, ky(479f), 123f, kh(), K_FUNC)
                 k += bottomRow(Key("ABC", ABC, 20f, ky(628f), 121f, kh(), K_FUNC), Key("emoji", EMOJI, 160f, ky(628f), 121f, kh(), K_FUNC))
             }
@@ -1181,7 +1207,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             NUM, ABC, SYM -> { pTxt.textSize = ts(if (k.label.length > 2) 46f else 50f); c.drawText(k.label, cx, cy + 17f * tf, pTxt) }
             else -> {
                 pTxt.textSize = ts(58f)
-                val t = if (page == 0 && shift != 0) k.label else if (page == 0) k.label.lowercase() else k.label
+                val t = if (page == 0 && shift != 0) hi(k.label) else if (page == 0) k.label.lowercase() else k.label
                 c.drawText(t, cx, cy + 20f * tf, pTxt)
             }
         }
@@ -1245,7 +1271,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         rf.set(k.x, top + bh - 40f * tf, k.x + k.w, k.y + k.h)
         c.drawRoundRect(rf, keyR(), keyR(), pKey)
         pTxt.color = cFg; pTxt.textSize = ts(86f)
-        val t = if (page == 0 && shift == 0) k.label.lowercase() else k.label
+        val t = if (page == 0 && shift == 0) k.label.lowercase() else hi(k.label)
         c.drawText(t, left + bw / 2, top + bh * 0.55f + 28f * tf, pTxt)
     }
 
@@ -1397,6 +1423,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         if (i == langIdx) { langFlash = Langs.NAMES[i]; langFlashAt = SystemClock.uptimeMillis(); invalidate(); return }
         prefs.edit().putInt("lang", i).apply()
         langIdx = i
+        if (i == Langs.HI) { shift = 0; l.onShiftChange(0) }
         l.onLanguage(i)
         langFlash = Langs.NAMES[i]; langFlashAt = SystemClock.uptimeMillis()
         probs = emptyMap()
@@ -1547,7 +1574,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
     }
 
     private fun altsFor(label: String): List<String> {
-        val m = when (langIdx) { Langs.ES -> ALT_ES; Langs.RU -> ALT_RU; Langs.AR -> ALT_AR; else -> ALT_LATIN }
+        val m = when (langIdx) { Langs.ES -> ALT_ES; Langs.RU -> ALT_RU; Langs.AR -> ALT_AR; Langs.HI -> ALT_HI; else -> ALT_LATIN }
         val v = m[label.lowercase()] ?: return emptyList()
         return v.split(' ').filter { it.isNotEmpty() }
     }
@@ -1599,7 +1626,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.actionIndex) != accentPid) return true
                 val h = accentHover
                 if (e.actionMasked != MotionEvent.ACTION_CANCEL && k != null) {
-                    val t = if (h in accentList.indices) accentList[h] else (if (page == 0 && shift == 0) k.label.lowercase() else k.label)
+                    val t = if (h in accentList.indices) accentList[h] else (if (page == 0 && shift == 0) k.label.lowercase() else hi(k.label))
                     l.onText(t)
                     if (page == 0 && shift == 1) { shift = 0; l.onShiftChange(0) }
                 }
@@ -1704,7 +1731,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
         RET -> Haptic.ENTER
         SHIFT -> Haptic.SHIFT
         NUM, ABC, SYM, EMOJI, GLOBE, MIC, SCAN -> Haptic.FUNC
-        else -> if (k.kind == K_LETTER && k.label.isNotEmpty() && !k.label[0].isLetterOrDigit()) Haptic.PUNCT else Haptic.LETTER
+        else -> if (k.kind == K_LETTER && k.label.isNotEmpty() && !k.label[0].isLetterOrDigit() && !k.label[0].isWordLetter()) Haptic.PUNCT else Haptic.LETTER
     }
 
     // ---------- QuickPath (ketik dengan menggeser jari) ----------
@@ -2322,7 +2349,7 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
             SCAN -> l.onScan()
             in Int.MIN_VALUE..PIN0 -> insertEmoji(k.label)
             else -> {
-                val t = if (page == 0 && shift == 0) k.label.lowercase() else k.label
+                val t = if (page == 0 && shift == 0) k.label.lowercase() else hi(k.label)
                 if (searchMode) { query += t.lowercase(); invalidate() } else l.onText(t)
                 if (page == 0 && shift == 1) { shift = 0; l.onShiftChange(0) }
             }

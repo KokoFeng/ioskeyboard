@@ -207,7 +207,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
 
     /** Koreksi otomatis: multibahasa untuk semua bahasa berhuruf Latin; mode biasa hanya Indonesia & English. */
     private fun autoOn(): Boolean = autoCorrect &&
-        (if (multi) Langs.cur(this).let { it != Langs.AR && it != Langs.RU } else Langs.cur(this) <= Langs.EN)
+        (if (multi) Langs.cur(this).let { it != Langs.AR && it != Langs.RU && it != Langs.HI } else Langs.cur(this) <= Langs.EN)
 
     private fun readWords(f: String): List<String> = try {
         assets.open(f).bufferedReader().readLines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -513,7 +513,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val c = s[0]
         val allDig = word.isNotEmpty() && word.all { it.isDigit() }
         if (s.length == 1 && c.isDigit() && (word.isEmpty() || allDig)) word.append(c)
-        else if (s.length == 1 && !allDig && (c.isLetter() || (c == '\'' && word.isNotEmpty()))) word.append(c)
+        else if (s.length == 1 && !allDig && (c.isWordLetter() || (c == '\'' && word.isNotEmpty()))) word.append(c)
         else { finishWord(); if (s == "." || s == "!" || s == "?") updateShiftFromContext() }
         lastSpaceAt = 0
         if (snipTok.length > 1 && snipAuto()) {
@@ -562,7 +562,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         // ketuk spasi 2x -> titik + spasi
         if (lastSpaceAt != 0L && now - lastSpaceAt < 600 && word.isEmpty()) {
             val before = ic.getTextBeforeCursor(2, 0)
-            if (before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()) {
+            if (before != null && before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0].isWordLetter())) {
                 ic.deleteSurroundingText(1, 0); ic.commitText(". ", 1)
                 lastSpaceAt = 0; updateShiftFromContext(); refresh(); return
             }
@@ -778,7 +778,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
     private fun finishWord() {
         if (word.isNotEmpty()) {
             val w = word.toString()
-            if (suggestOn && w.any { it.isLetter() }) pred.learn(prevWord, w)
+            if (suggestOn && w.any { it.isWordLetter() }) pred.learn(prevWord, w)
             prevWord = w.lowercase()
             if (multi) pred.langOf(w).let { if (it >= 0) pred.ctxLang = it }
             word.setLength(0)
@@ -791,12 +791,12 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val t = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
         word.setLength(0)
         var i = t.length
-        while (i > 0 && (t[i - 1].isLetter() || t[i - 1] == '\'')) i--
+        while (i > 0 && (t[i - 1].isWordLetter() || t[i - 1] == '\'')) i--
         word.append(t.substring(i))
         var j = i
-        while (j > 0 && !t[j - 1].isLetter()) j--
+        while (j > 0 && !t[j - 1].isWordLetter()) j--
         var k = j
-        while (k > 0 && t[k - 1].isLetter()) k--
+        while (k > 0 && t[k - 1].isWordLetter()) k--
         prevWord = if (j > k) t.substring(k, j).lowercase() else null
     }
 
@@ -807,6 +807,7 @@ class IosKeyboardService : InputMethodService(), KeyboardView.Listener {
         val ic = currentInputConnection ?: return
         val ei = currentInputEditorInfo ?: return
         if (kv.shift == 2) return
+        if (Langs.cur(this) == Langs.HI) { kv.shift = 0; return } // Devanagari tidak punya huruf kapital
         kv.shift = when (capMode()) {
             2 -> 0 // huruf kecil duluan
             1 -> { // huruf kapital duluan: awal kolom dan awal kalimat

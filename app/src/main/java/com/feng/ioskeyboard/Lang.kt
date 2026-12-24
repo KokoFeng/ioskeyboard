@@ -5,8 +5,8 @@ import java.util.Locale
 
 /** Bahasa antarmuka aplikasi. Kunci terjemahan = teks Indonesia; English ada di kode, bahasa lain di assets/lang/<kode>.tsv. */
 object Lang {
-    val CODES = arrayOf("id", "en", "ms", "ru", "ar", "kk", "es", "ja")
-    val NAMES = arrayOf("Indonesia", "English", "Melayu", "Русский", "العربية", "Қазақша", "Español", "日本語")
+    val CODES = arrayOf("id", "en", "ms", "ru", "ar", "kk", "es", "ja", "hi")
+    val NAMES = arrayOf("Indonesia", "English", "Melayu", "Русский", "العربية", "Қазақша", "Español", "日本語", "हिन्दी")
     @Volatile var code = "id"
     val en: Boolean get() = code == "en"
     val rtl: Boolean get() = code == "ar"
@@ -18,7 +18,7 @@ object Lang {
     fun load(c: Context) {
         val p = c.getSharedPreferences("kb", Context.MODE_PRIVATE).getInt("ui_lang", -1)
         code = if (p in CODES.indices) CODES[p] else when (Locale.getDefault().language) {
-            "in", "id" -> "id"; "ms" -> "ms"; "ru" -> "ru"; "ar" -> "ar"; "kk" -> "kk"; "es" -> "es"; "ja" -> "ja"; else -> "en"
+            "in", "id" -> "id"; "ms" -> "ms"; "ru" -> "ru"; "ar" -> "ar"; "kk" -> "kk"; "es" -> "es"; "ja" -> "ja"; "hi" -> "hi"; else -> "en"
         }
         if (code != "id" && code != "en") ensure(c, code)
     }
