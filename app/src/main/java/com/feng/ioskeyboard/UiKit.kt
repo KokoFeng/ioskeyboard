@@ -251,7 +251,11 @@ class Screen(private val act: Activity, val pal: Palette) {
         list.setPadding(0, navH + top, 0, ctx.dp(40f).toInt() + bottom)
     }
 
-    fun show() { if (Lang.rtl) root.layoutDirection = View.LAYOUT_DIRECTION_RTL; act.setContentView(root) }
+    fun show() {
+        if (Lang.rtl) root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        EmojiText.hook(root)   // emoji di seluruh halaman memakai font emoji iOS
+        act.setContentView(root)
+    }
 
     private fun lpH(top: Float = 0f, side: Float = 16f) =
         LinearLayout.LayoutParams(-1, -2).apply { topMargin = ctx.dp(top).toInt(); leftMargin = ctx.dp(side).toInt(); rightMargin = ctx.dp(side).toInt() }

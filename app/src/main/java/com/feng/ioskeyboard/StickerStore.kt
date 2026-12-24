@@ -47,8 +47,9 @@ object StickerStore {
                 color = Color.WHITE; textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD; textSize = 64f
             }
             val stroke = Paint(fill).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 10f; strokeJoin = Paint.Join.ROUND }
-            while (fill.measureText(caption) > 480f && fill.textSize > 20f) { fill.textSize -= 2f; stroke.textSize = fill.textSize }
-            cv.drawText(caption, 256f, 490f, stroke); cv.drawText(caption, 256f, 490f, fill)
+            val emo = EmojiFont.face(c)
+            while (EmojiText.measure(caption, fill, emo) > 480f && fill.textSize > 20f) { fill.textSize -= 2f; stroke.textSize = fill.textSize }
+            EmojiText.drawText(cv, caption, 256f, 490f, stroke, emo); EmojiText.drawText(cv, caption, 256f, 490f, fill, emo)
         }
         return out
     }

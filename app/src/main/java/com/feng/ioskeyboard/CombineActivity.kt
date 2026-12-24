@@ -258,6 +258,7 @@ class CombineActivity : Activity() {
                 true
             }
         }
+        EmojiText.attach(input)
         box.addView(input, LinearLayout.LayoutParams(-1, dp(44f).toInt()))
         root.addView(box, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(28f).toInt(), 0, dp(28f).toInt(), dp(84f).toInt()) })
 

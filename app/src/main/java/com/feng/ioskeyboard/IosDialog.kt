@@ -111,6 +111,7 @@ object IosDialog {
         }
         val scroll = ScrollView(a).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
         scroll.addView(card, FrameLayout.LayoutParams(-1, -2))
+        EmojiText.hook(card)
         val wrap = FrameLayout(a)
         wrap.addView(scroll, FrameLayout.LayoutParams(dp(a, 310f), -2, Gravity.CENTER))
         d.setContentView(wrap)
@@ -159,6 +160,7 @@ object IosDialog {
         }
         val scroll = ScrollView(a).apply { isVerticalScrollBarEnabled = false; overScrollMode = View.OVER_SCROLL_NEVER }
         scroll.addView(col, FrameLayout.LayoutParams(-1, -2))
+        EmojiText.hook(col)
         d.setContentView(scroll)
         d.window?.apply { setGravity(Gravity.BOTTOM); setLayout(-1, -2) }
         d.setCanceledOnTouchOutside(true)

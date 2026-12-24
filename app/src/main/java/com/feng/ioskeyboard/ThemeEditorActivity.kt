@@ -173,6 +173,7 @@ class ThemeEditorActivity : Activity() {
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         buildPanel()
+        EmojiText.hook(root)
     }
 
     override fun onBackPressed() {
@@ -328,6 +329,7 @@ class ThemeEditorActivity : Activity() {
         val keepY = if (::scroll.isInitialized) scroll.scrollY else 0
         panel.removeAllViews()
         when (tab) { 0 -> tabBackground(); 1 -> tabKeys(); 2 -> tabAccessories(); else -> tabEdge() }
+        EmojiText.hook(panel)
         scroll.post { scroll.scrollTo(0, keepY) }
     }
 

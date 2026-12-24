@@ -299,6 +299,7 @@ class OnboardingActivity : Activity() {
             background = glass(); setPadding(dp(18f).toInt(), dp(16f).toInt(), dp(18f).toInt(), dp(16f).toInt())
         }
         box.addView(et, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14f).toInt() })
+        EmojiText.attach(et)
         return et
     }
 

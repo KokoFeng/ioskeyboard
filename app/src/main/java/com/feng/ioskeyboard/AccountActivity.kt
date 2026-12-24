@@ -128,6 +128,7 @@ class AccountActivity : Activity() {
             Mode.RESET -> reset(sheet)
         }
         if (Lang.rtl) root.layoutDirection = View.LAYOUT_DIRECTION_RTL
+        EmojiText.hook(root)
         setContentView(root)
     }
 

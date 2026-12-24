@@ -1167,12 +1167,12 @@ class KeyboardView(ctx: Context, private val l: Listener) : View(ctx) {
                 val n = if (flashing) langFlash else if ((nameShow == 1 || nameShow == 3) && userName.isNotBlank()) userName else ""
                 if (n.isNotEmpty()) {
                     pTxt.textSize = ts(34f); pTxt.color = cHint; pTxt.alpha = (255 * fa).toInt()
-                    var t = n; while (pTxt.measureText(t) > 440f && t.length > 3) t = t.dropLast(1)
+                    var t = n; while (EmojiText.measure(t, pTxt, repo.face) > 440f && t.length > 3) t = t.dropLast(1)
                     pTxt.textSkewX = -Math.tan(Math.toRadians(nameSkew.toDouble())).toFloat()
                     val ex = if (flashing) cx else k.x + k.w - 34f // nama pengguna di ujung kanan spasi
                     if (!flashing) pTxt.textAlign = Paint.Align.RIGHT
                     c.save(); c.rotate(nameRot.toFloat(), ex, cy)
-                    c.drawText(t, ex, cy + 12f * tf, pTxt)
+                    EmojiText.drawText(c, t, ex, cy + 12f * tf, pTxt, repo.face)
                     c.restore()
                     pTxt.textAlign = Paint.Align.CENTER
                     pTxt.textSkewX = 0f; pTxt.color = cFg

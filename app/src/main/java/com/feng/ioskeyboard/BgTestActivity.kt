@@ -207,6 +207,7 @@ class BgTestActivity : Activity() {
         })
 
         col.addView(tv("Aa", 96f, 0x55FFFFFF, true), lp(30f))
+        EmojiText.hook(root)
         setContentView(root)
     }
 
